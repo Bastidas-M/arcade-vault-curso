@@ -9,6 +9,7 @@ import type { GameRow } from '@/lib/games';
 import type { Route } from '@/lib/types';
 
 const RocasGame = dynamic(() => import('@/components/games/RocasGame'), { ssr: false });
+const CaidaGame = dynamic(() => import('@/components/games/CaidaGame'), { ssr: false });
 
 interface GamePlayerProps {
   id: string;
@@ -29,21 +30,22 @@ export default function GamePlayer({ id, navigate }: GamePlayerProps) {
   const [restartKey, setRestartKey] = useState(0);
 
   const isRocas = id === 'rocas';
+  const isCaida = id === 'caida';
 
   useEffect(() => {
     fetchGame(id).then(setGame);
   }, [id]);
 
   useEffect(() => {
-    if (isRocas || over || paused) return;
+    if (isRocas || isCaida || over || paused) return;
     const t = setInterval(() => setScore((s) => s + Math.floor(10 + Math.random() * 90)), 220);
     return () => clearInterval(t);
-  }, [isRocas, over, paused]);
+  }, [isRocas, isCaida, over, paused]);
 
   useEffect(() => {
-    if (isRocas) return;
+    if (isRocas || isCaida) return;
     if (score > 0 && score % 2500 < 100) setLevel((l) => l + 1);
-  }, [isRocas, score]);
+  }, [isRocas, isCaida, score]);
 
   const restart = () => {
     setScore(0); setLives(3); setLevel(1);
@@ -98,6 +100,15 @@ export default function GamePlayer({ id, navigate }: GamePlayerProps) {
         <div className="crt-screen">
           {isRocas ? (
             <RocasGame
+              key={restartKey}
+              paused={paused}
+              onScoreChange={setScore}
+              onLivesChange={setLives}
+              onLevelChange={setLevel}
+              onGameOver={() => setOver(true)}
+            />
+          ) : isCaida ? (
+            <CaidaGame
               key={restartKey}
               paused={paused}
               onScoreChange={setScore}
