@@ -1,6 +1,6 @@
 # SPEC 07 — Juego: CAÍDA
 
-> **Estado:** aprobado
+> **Estado:** implementado
 > **Depende de:** SPEC 06
 > **Fecha:** 2026-12-13
 > **Objetivo:** Implementar la mecánica real de Tetris (piezas, rotación, líneas, niveles) en el componente `CaidaGame.tsx` y registrarlo en `GamePlayer.tsx`, usando el slug `caida` ya existente en la tabla `games`.
