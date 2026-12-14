@@ -157,9 +157,10 @@ export default function RocasGame({
       s.rocks = [];
       for (let i = 0; i < count; i++) {
         let pos: Vec2;
+        let tries = 0;
         do {
           pos = { x: Math.random() * canvas!.width, y: Math.random() * canvas!.height };
-        } while (dist(pos, s.ship!.pos) < 120);
+        } while (dist(pos, s.ship!.pos) < 120 && ++tries < 100);
         s.rocks.push(makeRock(pos, 48, Math.floor(Math.random() * 1000)));
       }
     }
@@ -480,13 +481,23 @@ export default function RocasGame({
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
 
+    let started = false;
     const ro = new ResizeObserver(() => {
       resize();
+      if (!started && canvas.width > 0 && canvas.height > 0) {
+        started = true;
+        init();
+        rafRef.current = requestAnimationFrame(loop);
+      }
     });
     ro.observe(canvas);
 
-    init();
-    rafRef.current = requestAnimationFrame(loop);
+    // Try immediately in case layout is already done
+    if (canvas.offsetWidth > 0 && canvas.offsetHeight > 0) {
+      started = true;
+      init();
+      rafRef.current = requestAnimationFrame(loop);
+    }
 
     return () => {
       cancelAnimationFrame(rafRef.current);
