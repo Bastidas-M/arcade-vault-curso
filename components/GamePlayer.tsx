@@ -8,8 +8,9 @@ import { useUser } from '@/context/UserContext';
 import type { GameRow } from '@/lib/games';
 import type { Route } from '@/lib/types';
 
-const RocasGame = dynamic(() => import('@/components/games/RocasGame'), { ssr: false });
-const CaidaGame = dynamic(() => import('@/components/games/CaidaGame'), { ssr: false });
+const RocasGame        = dynamic(() => import('@/components/games/RocasGame'),        { ssr: false });
+const CaidaGame        = dynamic(() => import('@/components/games/CaidaGame'),        { ssr: false });
+const BloqueBusterGame = dynamic(() => import('@/components/games/BloqueBusterGame'), { ssr: false });
 
 interface GamePlayerProps {
   id: string;
@@ -29,23 +30,24 @@ export default function GamePlayer({ id, navigate }: GamePlayerProps) {
   const [saved, setSaved] = useState(false);
   const [restartKey, setRestartKey] = useState(0);
 
-  const isRocas = id === 'rocas';
-  const isCaida = id === 'caida';
+  const isRocas        = id === 'rocas';
+  const isCaida        = id === 'caida';
+  const isBloqueBuster = id === 'bloque-buster';
 
   useEffect(() => {
     fetchGame(id).then(setGame);
   }, [id]);
 
   useEffect(() => {
-    if (isRocas || isCaida || over || paused) return;
+    if (isRocas || isCaida || isBloqueBuster || over || paused) return;
     const t = setInterval(() => setScore((s) => s + Math.floor(10 + Math.random() * 90)), 220);
     return () => clearInterval(t);
-  }, [isRocas, isCaida, over, paused]);
+  }, [isRocas, isCaida, isBloqueBuster, over, paused]);
 
   useEffect(() => {
-    if (isRocas || isCaida) return;
+    if (isRocas || isCaida || isBloqueBuster) return;
     if (score > 0 && score % 2500 < 100) setLevel((l) => l + 1);
-  }, [isRocas, isCaida, score]);
+  }, [isRocas, isCaida, isBloqueBuster, score]);
 
   const restart = () => {
     setScore(0); setLives(3); setLevel(1);
@@ -109,6 +111,15 @@ export default function GamePlayer({ id, navigate }: GamePlayerProps) {
             />
           ) : isCaida ? (
             <CaidaGame
+              key={restartKey}
+              paused={paused}
+              onScoreChange={setScore}
+              onLivesChange={setLives}
+              onLevelChange={setLevel}
+              onGameOver={() => setOver(true)}
+            />
+          ) : isBloqueBuster ? (
+            <BloqueBusterGame
               key={restartKey}
               paused={paused}
               onScoreChange={setScore}
