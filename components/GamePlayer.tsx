@@ -1,9 +1,14 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { GAMES } from '@/lib/data';
+import dynamic from 'next/dynamic';
+import { fetchGame } from '@/lib/games';
+import { supabase } from '@/lib/supabase';
 import { useUser } from '@/context/UserContext';
+import type { GameRow } from '@/lib/games';
 import type { Route } from '@/lib/types';
+
+const RocasGame = dynamic(() => import('@/components/games/RocasGame'), { ssr: false });
 
 interface GamePlayerProps {
   id: string;
@@ -12,7 +17,7 @@ interface GamePlayerProps {
 
 export default function GamePlayer({ id, navigate }: GamePlayerProps) {
   const { user } = useUser();
-  const game = GAMES.find((g) => g.id === id);
+  const [game, setGame] = useState<GameRow | null>(null);
 
   const [score, setScore] = useState(0);
   const [lives, setLives] = useState(3);
@@ -21,28 +26,37 @@ export default function GamePlayer({ id, navigate }: GamePlayerProps) {
   const [over, setOver] = useState(false);
   const [name, setName] = useState(user ? user.name : 'INVITADO');
   const [saved, setSaved] = useState(false);
+  const [restartKey, setRestartKey] = useState(0);
+
+  const isRocas = id === 'rocas';
 
   useEffect(() => {
-    if (over || paused) return;
+    fetchGame(id).then(setGame);
+  }, [id]);
+
+  useEffect(() => {
+    if (isRocas || over || paused) return;
     const t = setInterval(() => setScore((s) => s + Math.floor(10 + Math.random() * 90)), 220);
     return () => clearInterval(t);
-  }, [over, paused]);
+  }, [isRocas, over, paused]);
 
   useEffect(() => {
+    if (isRocas) return;
     if (score > 0 && score % 2500 < 100) setLevel((l) => l + 1);
-  }, [score]);
+  }, [isRocas, score]);
 
   const restart = () => {
     setScore(0); setLives(3); setLevel(1);
     setPaused(false); setOver(false); setSaved(false);
+    setRestartKey((k) => k + 1);
   };
 
-  const handleSave = () => {
-    try {
-      const all = JSON.parse(localStorage.getItem('av_scores') || '[]');
-      all.push({ game: id, score, name, at: Date.now() });
-      localStorage.setItem('av_scores', JSON.stringify(all));
-    } catch {}
+  const handleSave = async () => {
+    await supabase.from('scores').insert({
+      game_id: id,
+      player_name: name,
+      score,
+    });
     setSaved(true);
   };
 
@@ -82,13 +96,24 @@ export default function GamePlayer({ id, navigate }: GamePlayerProps) {
 
       <div className="crt">
         <div className="crt-screen">
-          <div className="game-arena">
-            <div className="grid-floor" />
-            <div className="enemy e1" />
-            <div className="enemy e2" />
-            <div className="enemy e3" />
-            <div className="player-ship" />
-          </div>
+          {isRocas ? (
+            <RocasGame
+              key={restartKey}
+              paused={paused}
+              onScoreChange={setScore}
+              onLivesChange={setLives}
+              onLevelChange={setLevel}
+              onGameOver={() => setOver(true)}
+            />
+          ) : (
+            <div className="game-arena">
+              <div className="grid-floor" />
+              <div className="enemy e1" />
+              <div className="enemy e2" />
+              <div className="enemy e3" />
+              <div className="player-ship" />
+            </div>
+          )}
           {paused && (
             <div className="crt-content" style={{ background: 'rgba(0,0,0,0.6)', zIndex: 5 }}>
               <div>

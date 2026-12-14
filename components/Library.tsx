@@ -1,12 +1,16 @@
 'use client';
 
-import { useState, useMemo, useRef } from 'react';
-import { GAMES, CATS } from '@/lib/data';
-import type { Game, Route } from '@/lib/types';
+import { useState, useMemo, useRef, useEffect } from 'react';
+import { fetchGames } from '@/lib/games';
+import type { GameRow } from '@/lib/games';
+import type { Route } from '@/lib/types';
+
+const CATS = ['TODOS', 'ARCADE', 'PUZZLE', 'SHOOTER', 'VERSUS'];
+const SKELETON = Array.from({ length: 8 }, (_, i) => i);
 
 interface GameCardProps {
-  game: Game;
-  onSelect: (game: Game) => void;
+  game: GameRow;
+  onSelect: (game: GameRow) => void;
 }
 
 function GameCard({ game, onSelect }: GameCardProps) {
@@ -57,6 +61,18 @@ function GameCard({ game, onSelect }: GameCardProps) {
   );
 }
 
+function SkeletonCard() {
+  return (
+    <div className="card" style={{ opacity: 0.3, pointerEvents: 'none' }}>
+      <div className="cover"><div className="cover-bg" /></div>
+      <div className="meta">
+        <div className="title pixel" style={{ width: '60%', background: 'var(--ink-faint)', height: 14 }} />
+        <div className="desc" style={{ width: '80%', background: 'var(--ink-faint)', height: 10, marginTop: 8 }} />
+      </div>
+    </div>
+  );
+}
+
 interface LibraryProps {
   navigate: (r: Route) => void;
 }
@@ -64,12 +80,21 @@ interface LibraryProps {
 export default function Library({ navigate }: LibraryProps) {
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('TODOS');
+  const [games, setGames] = useState<GameRow[]>([]);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    fetchGames().then((data) => {
+      setGames(data);
+      setLoaded(true);
+    });
+  }, []);
 
   const filtered = useMemo(
-    () => GAMES.filter(
+    () => games.filter(
       (g) => (cat === 'TODOS' || g.cat === cat) && g.title.toLowerCase().includes(q.toLowerCase())
     ),
-    [q, cat]
+    [games, q, cat]
   );
 
   return (
@@ -104,20 +129,23 @@ export default function Library({ navigate }: LibraryProps) {
       </div>
 
       <div className="av-grid">
-        {filtered.map((g) => (
-          <GameCard
-            key={g.id}
-            game={g}
-            onSelect={(game) => navigate({ name: 'detalle', id: game.id })}
-          />
-        ))}
-        {filtered.length === 0 && (
+        {!loaded ? (
+          SKELETON.map((i) => <SkeletonCard key={i} />)
+        ) : filtered.length === 0 ? (
           <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: 80, color: 'var(--ink-faint)' }}>
             <div className="pixel" style={{ fontSize: 14, color: 'var(--magenta)', marginBottom: 12 }}>
               NO HAY RESULTADOS
             </div>
             <div>Intenta otra búsqueda o categoría.</div>
           </div>
+        ) : (
+          filtered.map((g) => (
+            <GameCard
+              key={g.id}
+              game={g}
+              onSelect={(game) => navigate({ name: 'detalle', id: game.id })}
+            />
+          ))
         )}
       </div>
     </div>
