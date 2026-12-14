@@ -1,8 +1,9 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { GAMES } from '@/lib/data';
+import { fetchGames } from '@/lib/games';
 import { supabase } from '@/lib/supabase';
+import type { GameRow } from '@/lib/games';
 import type { ScoreRow } from '@/lib/supabase';
 import type { Route } from '@/lib/types';
 
@@ -13,13 +14,22 @@ interface HallOfFameProps {
 const SKELETON = Array.from({ length: 10 }, (_, i) => i);
 
 export default function HallOfFame({ navigate }: HallOfFameProps) {
-  const [tab, setTab] = useState(GAMES[0].id);
+  const [games, setGames] = useState<GameRow[]>([]);
+  const [tab, setTab] = useState('');
   const [rows, setRows] = useState<ScoreRow[]>([]);
   const [loadedTab, setLoadedTab] = useState('');
+
+  useEffect(() => {
+    fetchGames().then((data) => {
+      setGames(data);
+      if (data.length > 0) setTab(data[0].id);
+    });
+  }, []);
 
   const loading = tab !== loadedTab;
 
   useEffect(() => {
+    if (!tab) return;
     supabase
       .from('scores')
       .select('*')
@@ -32,7 +42,7 @@ export default function HallOfFame({ navigate }: HallOfFameProps) {
       });
   }, [tab]);
 
-  const game = GAMES.find((g) => g.id === tab)!;
+  const game = games.find((g) => g.id === tab);
 
   const formatDate = (iso: string) => {
     const d = new Date(iso);
@@ -49,7 +59,7 @@ export default function HallOfFame({ navigate }: HallOfFameProps) {
       </div>
 
       <div className="hall-tabs">
-        {GAMES.map((g) => (
+        {games.map((g) => (
           <button
             key={g.id}
             className={'chip' + (tab === g.id ? ' active' : '')}
@@ -83,7 +93,7 @@ export default function HallOfFame({ navigate }: HallOfFameProps) {
             SIN REGISTROS AÚN — ¡SÉ EL PRIMERO!
           </div>
           <div className="mono" style={{ fontSize: 10, color: 'var(--ink-dim)', marginTop: 10 }}>
-            JUEGA {game.title.toUpperCase()} Y GUARDA TU PUNTAJE
+            JUEGA {game?.title.toUpperCase() ?? tab.toUpperCase()} Y GUARDA TU PUNTAJE
           </div>
         </div>
       ) : (

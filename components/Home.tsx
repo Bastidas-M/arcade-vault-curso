@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect } from 'react';
-import { GAMES } from '@/lib/data';
+import { useState, useEffect } from 'react';
+import { fetchGames } from '@/lib/games';
+import type { GameRow } from '@/lib/games';
 import type { Route } from '@/lib/types';
 
 function useReveal() {
@@ -123,7 +124,7 @@ function FeatureIcon({ kind }: { kind: string }) {
   return null;
 }
 
-function MiniCard({ game, onClick }: { game: (typeof GAMES)[0]; onClick: () => void }) {
+function MiniCard({ game, onClick }: { game: GameRow; onClick: () => void }) {
   return (
     <div className="mini-card" onClick={onClick}>
       <div className="mini-cover"><div className={`cover-bg ${game.cover}`}></div></div>
@@ -137,6 +138,8 @@ function MiniCard({ game, onClick }: { game: (typeof GAMES)[0]; onClick: () => v
 
 export default function Home({ navigate }: { navigate: (route: Route) => void }) {
   useReveal();
+  const [miniGames, setMiniGames] = useState<GameRow[]>([]);
+  useEffect(() => { fetchGames().then((data) => setMiniGames(data.slice(0, 6))); }, []);
 
   return (
     <div className="home fade-in">
@@ -196,7 +199,7 @@ export default function Home({ navigate }: { navigate: (route: Route) => void })
           <div className="section-rule"></div>
         </div>
         <div className="mini-rail">
-          {GAMES.slice(0, 6).map(g => (
+          {miniGames.map(g => (
             <MiniCard key={g.id} game={g} onClick={() => navigate({ name: 'detalle', id: g.id })} />
           ))}
         </div>

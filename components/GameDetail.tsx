@@ -1,7 +1,9 @@
 'use client';
 
-import { useMemo } from 'react';
-import { GAMES, seededScores } from '@/lib/data';
+import { useState, useEffect } from 'react';
+import { fetchGame } from '@/lib/games';
+import { seededScores } from '@/lib/data';
+import type { GameRow } from '@/lib/games';
 import type { Route } from '@/lib/types';
 
 interface GameDetailProps {
@@ -10,10 +12,42 @@ interface GameDetailProps {
 }
 
 export default function GameDetail({ id, navigate }: GameDetailProps) {
-  const game = useMemo(() => GAMES.find((g) => g.id === id), [id]);
-  const scores = useMemo(() => seededScores(id.length * 17 + 3, 10), [id]);
+  const [game, setGame] = useState<GameRow | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
-  if (!game) return null;
+  useEffect(() => {
+    setLoaded(false);
+    fetchGame(id).then((data) => {
+      setGame(data);
+      setLoaded(true);
+    });
+  }, [id]);
+
+  const scores = seededScores(id.length * 17 + 3, 10);
+
+  if (!loaded) {
+    return (
+      <div className="av-detail fade-in" style={{ opacity: 0.4 }}>
+        <div>
+          <div className="detail-cover"><div className="cover-bg" /></div>
+          <div style={{ marginTop: 20 }} className="detail-info">
+            <div className="pixel" style={{ fontSize: 12, color: 'var(--ink-dim)', letterSpacing: '0.16em' }}>
+              CARGANDO…
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!game) {
+    return (
+      <div className="av-detail fade-in" style={{ textAlign: 'center', padding: '80px 0' }}>
+        <div className="pixel neon-magenta" style={{ fontSize: 16, marginBottom: 16 }}>JUEGO NO ENCONTRADO</div>
+        <button className="btn ghost lg" onClick={() => navigate({ name: 'biblioteca' })}>VOLVER AL VAULT</button>
+      </div>
+    );
+  }
 
   return (
     <div className="av-detail fade-in">
