@@ -1,22 +1,43 @@
 'use client';
 
-import { useState, useMemo } from 'react';
-import { GAMES, seededScores } from '@/lib/data';
-import { useUser } from '@/context/UserContext';
+import { useState, useEffect } from 'react';
+import { GAMES } from '@/lib/data';
+import { supabase } from '@/lib/supabase';
+import type { ScoreRow } from '@/lib/supabase';
 import type { Route } from '@/lib/types';
 
 interface HallOfFameProps {
   navigate: (r: Route) => void;
 }
 
-export default function HallOfFame({ navigate }: HallOfFameProps) {
-  const { user } = useUser();
-  const [tab, setTab] = useState(GAMES[0].id);
+const SKELETON = Array.from({ length: 10 }, (_, i) => i);
 
-  const rows = useMemo(() => seededScores(tab.length * 23 + 7, 12), [tab]);
+export default function HallOfFame({ navigate }: HallOfFameProps) {
+  const [tab, setTab] = useState(GAMES[0].id);
+  const [rows, setRows] = useState<ScoreRow[]>([]);
+  const [loadedTab, setLoadedTab] = useState('');
+
+  const loading = tab !== loadedTab;
+
+  useEffect(() => {
+    supabase
+      .from('scores')
+      .select('*')
+      .eq('game_id', tab)
+      .order('score', { ascending: false })
+      .limit(10)
+      .then(({ data }) => {
+        setRows(data ?? []);
+        setLoadedTab(tab);
+      });
+  }, [tab]);
+
   const game = GAMES.find((g) => g.id === tab)!;
-  const youRank = user ? Math.floor(8 + (tab.length % 4)) : null;
-  const youScore = user ? (rows[5]?.score - 2400) : null;
+
+  const formatDate = (iso: string) => {
+    const d = new Date(iso);
+    return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+  };
 
   return (
     <div className="av-hall fade-in">
@@ -39,68 +60,82 @@ export default function HallOfFame({ navigate }: HallOfFameProps) {
         ))}
       </div>
 
-      <div className="podium">
-        <div className="podium-slot silver">
-          <div className="rank-num">02</div>
-          <div className="name">{rows[1].name}</div>
-          <div className="score">{rows[1].score.toLocaleString('es-ES')}</div>
-          <div className="date">{rows[1].date}</div>
-        </div>
-        <div className="podium-slot gold">
-          <div className="pixel" style={{ fontSize: 9, color: 'var(--gold)', letterSpacing: '0.18em' }}>
-            CAMPEÓN
+      {loading ? (
+        <div className="hall-table" style={{ marginTop: 32 }}>
+          <div className="th">
+            <div>RANGO</div>
+            <div>JUGADOR</div>
+            <div>PUNTUACIÓN</div>
+            <div>FECHA</div>
           </div>
-          <div className="rank-num" style={{ fontSize: 36, marginTop: 4 }}>01</div>
-          <div className="name">{rows[0].name}</div>
-          <div className="score" style={{ fontSize: 20 }}>{rows[0].score.toLocaleString('es-ES')}</div>
-          <div className="date">{rows[0].date}</div>
-        </div>
-        <div className="podium-slot bronze">
-          <div className="rank-num">03</div>
-          <div className="name">{rows[2].name}</div>
-          <div className="score">{rows[2].score.toLocaleString('es-ES')}</div>
-          <div className="date">{rows[2].date}</div>
-        </div>
-      </div>
-
-      <div className="hall-table">
-        <div className="th">
-          <div>RANGO</div>
-          <div>JUGADOR</div>
-          <div>PUNTUACIÓN</div>
-          <div>FECHA</div>
-        </div>
-        {rows.map((r, i) => (
-          <div
-            key={r.name + i}
-            className={'tr' + (i === 0 ? ' top1' : i === 1 ? ' top2' : i === 2 ? ' top3' : '')}
-            style={{ animationDelay: `${i * 50}ms` }}
-          >
-            <div className="rk">#{String(r.rank).padStart(2, '0')}</div>
-            <div className="pl">{r.name}</div>
-            <div className="sc">{r.score.toLocaleString('es-ES')}</div>
-            <div className="dt">{r.date}</div>
-          </div>
-        ))}
-        {user && (
-          <>
-            <div className="tr you-label">▸ TU MEJOR MARCA EN {game.title}</div>
-            <div
-              className="tr you"
-              style={{ animationDelay: `${rows.length * 50 + 50}ms` }}
-            >
-              <div className="rk" style={{ color: 'var(--yellow)' }}>
-                #{String(youRank).padStart(2, '0')}
-              </div>
-              <div className="pl" style={{ color: 'var(--yellow)' }}>{user.name}</div>
-              <div className="sc" style={{ color: 'var(--yellow)', textShadow: '0 0 6px rgba(245,255,0,0.5)' }}>
-                {(youScore || 9999).toLocaleString('es-ES')}
-              </div>
-              <div className="dt">11/05/2026</div>
+          {SKELETON.map((i) => (
+            <div key={i} className="tr" style={{ opacity: 0.3, animationDelay: `${i * 40}ms` }}>
+              <div className="rk">#{String(i + 1).padStart(2, '0')}</div>
+              <div className="pl pixel">———</div>
+              <div className="sc">———</div>
+              <div className="dt">——/——/——</div>
             </div>
-          </>
-        )}
-      </div>
+          ))}
+        </div>
+      ) : rows.length === 0 ? (
+        <div style={{ textAlign: 'center', padding: '48px 0' }}>
+          <div className="pixel neon-yellow" style={{ fontSize: 13, letterSpacing: '0.16em' }}>
+            SIN REGISTROS AÚN — ¡SÉ EL PRIMERO!
+          </div>
+          <div className="mono" style={{ fontSize: 10, color: 'var(--ink-dim)', marginTop: 10 }}>
+            JUEGA {game.title.toUpperCase()} Y GUARDA TU PUNTAJE
+          </div>
+        </div>
+      ) : (
+        <>
+          {rows.length >= 3 && (
+            <div className="podium">
+              <div className="podium-slot silver">
+                <div className="rank-num">02</div>
+                <div className="name">{rows[1].player_name}</div>
+                <div className="score">{rows[1].score.toLocaleString('es-ES')}</div>
+                <div className="date">{formatDate(rows[1].created_at)}</div>
+              </div>
+              <div className="podium-slot gold">
+                <div className="pixel" style={{ fontSize: 9, color: 'var(--gold)', letterSpacing: '0.18em' }}>
+                  CAMPEÓN
+                </div>
+                <div className="rank-num" style={{ fontSize: 36, marginTop: 4 }}>01</div>
+                <div className="name">{rows[0].player_name}</div>
+                <div className="score" style={{ fontSize: 20 }}>{rows[0].score.toLocaleString('es-ES')}</div>
+                <div className="date">{formatDate(rows[0].created_at)}</div>
+              </div>
+              <div className="podium-slot bronze">
+                <div className="rank-num">03</div>
+                <div className="name">{rows[2].player_name}</div>
+                <div className="score">{rows[2].score.toLocaleString('es-ES')}</div>
+                <div className="date">{formatDate(rows[2].created_at)}</div>
+              </div>
+            </div>
+          )}
+
+          <div className="hall-table">
+            <div className="th">
+              <div>RANGO</div>
+              <div>JUGADOR</div>
+              <div>PUNTUACIÓN</div>
+              <div>FECHA</div>
+            </div>
+            {rows.map((r, i) => (
+              <div
+                key={r.id}
+                className={'tr' + (i === 0 ? ' top1' : i === 1 ? ' top2' : i === 2 ? ' top3' : '')}
+                style={{ animationDelay: `${i * 50}ms` }}
+              >
+                <div className="rk">#{String(i + 1).padStart(2, '0')}</div>
+                <div className="pl">{r.player_name}</div>
+                <div className="sc">{r.score.toLocaleString('es-ES')}</div>
+                <div className="dt">{formatDate(r.created_at)}</div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
 
       <div style={{ textAlign: 'center', marginTop: 32 }}>
         <button className="btn lg" onClick={() => navigate({ name: 'biblioteca' })}>

@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { GAMES } from '@/lib/data';
+import { supabase } from '@/lib/supabase';
 import { useUser } from '@/context/UserContext';
 import type { Route } from '@/lib/types';
 
@@ -45,12 +46,12 @@ export default function GamePlayer({ id, navigate }: GamePlayerProps) {
     setRestartKey((k) => k + 1);
   };
 
-  const handleSave = () => {
-    try {
-      const all = JSON.parse(localStorage.getItem('av_scores') || '[]');
-      all.push({ game: id, score, name, at: Date.now() });
-      localStorage.setItem('av_scores', JSON.stringify(all));
-    } catch {}
+  const handleSave = async () => {
+    await supabase.from('scores').insert({
+      game_id: id,
+      player_name: name,
+      score,
+    });
     setSaved(true);
   };
 
