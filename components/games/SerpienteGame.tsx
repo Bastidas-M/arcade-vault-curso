@@ -1,8 +1,54 @@
-'use client';
+"use client";
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef } from "react";
+import type { SkinId } from "@/lib/skins";
+
+interface Palette {
+  bg: string;
+  grid: string;
+  body: string;
+  head: string;
+  food: string;
+  glow: number;
+  roundFood: boolean;
+  scanlines: boolean;
+}
+
+const SKINS: Record<SkinId, Palette> = {
+  clasico: {
+    bg: "#000",
+    grid: "#0a1a0a",
+    body: "#1a9900",
+    head: "#39ff14",
+    food: "#ff6a00",
+    glow: 0,
+    roundFood: true,
+    scanlines: false,
+  },
+  neon: {
+    bg: "#0a0a18",
+    grid: "#14143a",
+    body: "#00f5ff",
+    head: "#00ff88",
+    food: "#ff2bd6",
+    glow: 12,
+    roundFood: true,
+    scanlines: false,
+  },
+  retro: {
+    bg: "#0f380f",
+    grid: "#0f380f",
+    body: "#306230",
+    head: "#9bbc0f",
+    food: "#8bac0f",
+    glow: 0,
+    roundFood: false,
+    scanlines: true,
+  },
+};
 
 interface GameProps {
+  skin?: SkinId;
   paused: boolean;
   onScoreChange: (n: number) => void;
   onLivesChange: (n: number) => void;
@@ -10,9 +56,12 @@ interface GameProps {
   onGameOver: () => void;
 }
 
-type Direction = 'UP' | 'DOWN' | 'LEFT' | 'RIGHT';
+type Direction = "UP" | "DOWN" | "LEFT" | "RIGHT";
 
-interface Cell { x: number; y: number; }
+interface Cell {
+  x: number;
+  y: number;
+}
 
 interface GameState {
   snake: Cell[];
@@ -37,7 +86,7 @@ const FOODS_PER_LEVEL = 5;
 const POINTS_PER_FOOD = 10;
 
 function randomFood(snake: Cell[]): Cell {
-  const occupied = new Set(snake.map(c => `${c.x},${c.y}`));
+  const occupied = new Set(snake.map((c) => `${c.x},${c.y}`));
   const free: Cell[] = [];
   for (let y = 0; y < ROWS; y++) {
     for (let x = 0; x < COLS; x++) {
@@ -55,8 +104,8 @@ function initState(): GameState {
   ];
   return {
     snake,
-    direction: 'RIGHT',
-    nextDirection: 'RIGHT',
+    direction: "RIGHT",
+    nextDirection: "RIGHT",
     food: randomFood(snake),
     score: 0,
     level: 1,
@@ -68,16 +117,24 @@ function initState(): GameState {
 }
 
 function opposite(d: Direction): Direction {
-  if (d === 'UP') return 'DOWN';
-  if (d === 'DOWN') return 'UP';
-  if (d === 'LEFT') return 'RIGHT';
-  return 'LEFT';
+  if (d === "UP") return "DOWN";
+  if (d === "DOWN") return "UP";
+  if (d === "LEFT") return "RIGHT";
+  return "LEFT";
 }
 
-export default function SerpienteGame({ paused, onScoreChange, onLivesChange, onLevelChange, onGameOver }: GameProps) {
+export default function SerpienteGame({
+  skin = "clasico",
+  paused,
+  onScoreChange,
+  onLivesChange,
+  onLevelChange,
+  onGameOver,
+}: GameProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef<GameState>(initState());
   const pausedRef = useRef(paused);
+  const skinRef = useRef<SkinId>(skin);
   const rafRef = useRef<number>(0);
   const callbacksRef = useRef({ onScoreChange, onLivesChange, onLevelChange, onGameOver });
 
@@ -90,16 +147,23 @@ export default function SerpienteGame({ paused, onScoreChange, onLivesChange, on
   }, [paused]);
 
   useEffect(() => {
+    skinRef.current = skin;
+  }, [skin]);
+
+  useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d')!;
+    const ctx = canvas.getContext("2d")!;
 
     function draw(s: GameState) {
-      ctx.fillStyle = '#000';
+      const p = SKINS[skinRef.current] ?? SKINS.clasico;
+      ctx.imageSmoothingEnabled = p.roundFood;
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = p.bg;
       ctx.fillRect(0, 0, COLS * CELL, ROWS * CELL);
 
       // faint grid
-      ctx.strokeStyle = '#0a1a0a';
+      ctx.strokeStyle = p.grid;
       ctx.lineWidth = 0.5;
       for (let x = 0; x <= COLS; x++) {
         ctx.beginPath();
@@ -115,36 +179,53 @@ export default function SerpienteGame({ paused, onScoreChange, onLivesChange, on
       }
 
       // body
-      ctx.fillStyle = '#1a9900';
+      ctx.fillStyle = p.body;
+      ctx.shadowColor = p.body;
+      ctx.shadowBlur = p.glow;
       for (let i = 1; i < s.snake.length; i++) {
         ctx.fillRect(s.snake[i].x * CELL + 1, s.snake[i].y * CELL + 1, CELL - 2, CELL - 2);
       }
 
       // head
-      ctx.fillStyle = '#39ff14';
+      ctx.fillStyle = p.head;
+      ctx.shadowColor = p.head;
       const head = s.snake[0];
       ctx.fillRect(head.x * CELL + 1, head.y * CELL + 1, CELL - 2, CELL - 2);
 
-      // food (orange circle)
-      ctx.fillStyle = '#ff6a00';
-      ctx.beginPath();
-      ctx.arc(
-        s.food.x * CELL + CELL / 2,
-        s.food.y * CELL + CELL / 2,
-        CELL / 2 - 2,
-        0,
-        Math.PI * 2,
-      );
-      ctx.fill();
+      // food (circle, or block in retro)
+      ctx.fillStyle = p.food;
+      ctx.shadowColor = p.food;
+      if (p.roundFood) {
+        ctx.beginPath();
+        ctx.arc(
+          s.food.x * CELL + CELL / 2,
+          s.food.y * CELL + CELL / 2,
+          CELL / 2 - 2,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+      } else {
+        ctx.fillRect(s.food.x * CELL + 4, s.food.y * CELL + 4, CELL - 8, CELL - 8);
+      }
+      ctx.shadowBlur = 0;
+
+      if (p.scanlines) {
+        ctx.fillStyle = "rgba(0,0,0,0.15)";
+        for (let y = 0; y < ROWS * CELL; y += 4) {
+          ctx.fillRect(0, y, COLS * CELL, 1);
+        }
+      }
     }
 
     function tick(s: GameState) {
       s.direction = s.nextDirection;
       const head = s.snake[0];
-      let nx = head.x, ny = head.y;
-      if (s.direction === 'UP') ny--;
-      else if (s.direction === 'DOWN') ny++;
-      else if (s.direction === 'LEFT') nx--;
+      let nx = head.x,
+        ny = head.y;
+      if (s.direction === "UP") ny--;
+      else if (s.direction === "DOWN") ny++;
+      else if (s.direction === "LEFT") nx--;
       else nx++;
 
       // wall collision
@@ -156,7 +237,7 @@ export default function SerpienteGame({ paused, onScoreChange, onLivesChange, on
       }
 
       // self collision
-      if (s.snake.some(c => c.x === nx && c.y === ny)) {
+      if (s.snake.some((c) => c.x === nx && c.y === ny)) {
         s.gameOver = true;
         callbacksRef.current.onLivesChange(0);
         callbacksRef.current.onGameOver();
@@ -205,10 +286,10 @@ export default function SerpienteGame({ paused, onScoreChange, onLivesChange, on
       const s = stateRef.current;
       if (s.gameOver) return;
       let next: Direction | null = null;
-      if (e.key === 'ArrowUp') next = 'UP';
-      else if (e.key === 'ArrowDown') next = 'DOWN';
-      else if (e.key === 'ArrowLeft') next = 'LEFT';
-      else if (e.key === 'ArrowRight') next = 'RIGHT';
+      if (e.key === "ArrowUp") next = "UP";
+      else if (e.key === "ArrowDown") next = "DOWN";
+      else if (e.key === "ArrowLeft") next = "LEFT";
+      else if (e.key === "ArrowRight") next = "RIGHT";
       if (!next) return;
       e.preventDefault();
       if (next !== opposite(s.direction)) s.nextDirection = next;
@@ -219,11 +300,11 @@ export default function SerpienteGame({ paused, onScoreChange, onLivesChange, on
     callbacksRef.current.onScoreChange(0);
     callbacksRef.current.onLevelChange(1);
 
-    window.addEventListener('keydown', handleKey);
+    window.addEventListener("keydown", handleKey);
     rafRef.current = requestAnimationFrame(loop);
 
     return () => {
-      window.removeEventListener('keydown', handleKey);
+      window.removeEventListener("keydown", handleKey);
       cancelAnimationFrame(rafRef.current);
     };
   }, []);
@@ -233,7 +314,7 @@ export default function SerpienteGame({ paused, onScoreChange, onLivesChange, on
       ref={canvasRef}
       width={COLS * CELL}
       height={ROWS * CELL}
-      style={{ display: 'block', background: '#000' }}
+      style={{ display: "block", background: (SKINS[skin] ?? SKINS.clasico).bg }}
     />
   );
 }

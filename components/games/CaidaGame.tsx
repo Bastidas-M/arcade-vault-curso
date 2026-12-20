@@ -1,12 +1,18 @@
-'use client';
+"use client";
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef } from "react";
+import type { SkinId } from "@/lib/skins";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
-type PieceType = 'I' | 'O' | 'T' | 'S' | 'Z' | 'J' | 'L';
+type PieceType = "I" | "O" | "T" | "S" | "Z" | "J" | "L";
 
-interface Piece { type: PieceType; x: number; y: number; rotation: number; }
+interface Piece {
+  type: PieceType;
+  x: number;
+  y: number;
+  rotation: number;
+}
 
 interface CaidaGameProps {
   paused: boolean;
@@ -14,6 +20,7 @@ interface CaidaGameProps {
   onLivesChange: (n: number) => void;
   onLevelChange: (n: number) => void;
   onGameOver: () => void;
+  skin?: SkinId;
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -25,57 +32,288 @@ const PANEL_W = 100;
 const CANVAS_W = COLS * CELL + PANEL_W;
 const CANVAS_H = ROWS * CELL;
 
-const PIECE_TYPES: PieceType[] = ['I', 'O', 'T', 'S', 'Z', 'J', 'L'];
+const PIECE_TYPES: PieceType[] = ["I", "O", "T", "S", "Z", "J", "L"];
 
 // 4×4 rotation matrices for each tetromino (4 rotations)
 const SHAPES: Record<PieceType, number[][][]> = {
   I: [
-    [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],
-    [[0,0,1,0],[0,0,1,0],[0,0,1,0],[0,0,1,0]],
-    [[0,0,0,0],[0,0,0,0],[1,1,1,1],[0,0,0,0]],
-    [[0,1,0,0],[0,1,0,0],[0,1,0,0],[0,1,0,0]],
+    [
+      [0, 0, 0, 0],
+      [1, 1, 1, 1],
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
+    ],
+    [
+      [0, 0, 1, 0],
+      [0, 0, 1, 0],
+      [0, 0, 1, 0],
+      [0, 0, 1, 0],
+    ],
+    [
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
+      [1, 1, 1, 1],
+      [0, 0, 0, 0],
+    ],
+    [
+      [0, 1, 0, 0],
+      [0, 1, 0, 0],
+      [0, 1, 0, 0],
+      [0, 1, 0, 0],
+    ],
   ],
   O: [
-    [[0,1,1,0],[0,1,1,0],[0,0,0,0],[0,0,0,0]],
-    [[0,1,1,0],[0,1,1,0],[0,0,0,0],[0,0,0,0]],
-    [[0,1,1,0],[0,1,1,0],[0,0,0,0],[0,0,0,0]],
-    [[0,1,1,0],[0,1,1,0],[0,0,0,0],[0,0,0,0]],
+    [
+      [0, 1, 1, 0],
+      [0, 1, 1, 0],
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
+    ],
+    [
+      [0, 1, 1, 0],
+      [0, 1, 1, 0],
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
+    ],
+    [
+      [0, 1, 1, 0],
+      [0, 1, 1, 0],
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
+    ],
+    [
+      [0, 1, 1, 0],
+      [0, 1, 1, 0],
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
+    ],
   ],
   T: [
-    [[0,1,0,0],[1,1,1,0],[0,0,0,0],[0,0,0,0]],
-    [[0,1,0,0],[0,1,1,0],[0,1,0,0],[0,0,0,0]],
-    [[0,0,0,0],[1,1,1,0],[0,1,0,0],[0,0,0,0]],
-    [[0,1,0,0],[1,1,0,0],[0,1,0,0],[0,0,0,0]],
+    [
+      [0, 1, 0, 0],
+      [1, 1, 1, 0],
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
+    ],
+    [
+      [0, 1, 0, 0],
+      [0, 1, 1, 0],
+      [0, 1, 0, 0],
+      [0, 0, 0, 0],
+    ],
+    [
+      [0, 0, 0, 0],
+      [1, 1, 1, 0],
+      [0, 1, 0, 0],
+      [0, 0, 0, 0],
+    ],
+    [
+      [0, 1, 0, 0],
+      [1, 1, 0, 0],
+      [0, 1, 0, 0],
+      [0, 0, 0, 0],
+    ],
   ],
   S: [
-    [[0,1,1,0],[1,1,0,0],[0,0,0,0],[0,0,0,0]],
-    [[0,1,0,0],[0,1,1,0],[0,0,1,0],[0,0,0,0]],
-    [[0,0,0,0],[0,1,1,0],[1,1,0,0],[0,0,0,0]],
-    [[1,0,0,0],[1,1,0,0],[0,1,0,0],[0,0,0,0]],
+    [
+      [0, 1, 1, 0],
+      [1, 1, 0, 0],
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
+    ],
+    [
+      [0, 1, 0, 0],
+      [0, 1, 1, 0],
+      [0, 0, 1, 0],
+      [0, 0, 0, 0],
+    ],
+    [
+      [0, 0, 0, 0],
+      [0, 1, 1, 0],
+      [1, 1, 0, 0],
+      [0, 0, 0, 0],
+    ],
+    [
+      [1, 0, 0, 0],
+      [1, 1, 0, 0],
+      [0, 1, 0, 0],
+      [0, 0, 0, 0],
+    ],
   ],
   Z: [
-    [[1,1,0,0],[0,1,1,0],[0,0,0,0],[0,0,0,0]],
-    [[0,0,1,0],[0,1,1,0],[0,1,0,0],[0,0,0,0]],
-    [[0,0,0,0],[1,1,0,0],[0,1,1,0],[0,0,0,0]],
-    [[0,1,0,0],[1,1,0,0],[1,0,0,0],[0,0,0,0]],
+    [
+      [1, 1, 0, 0],
+      [0, 1, 1, 0],
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
+    ],
+    [
+      [0, 0, 1, 0],
+      [0, 1, 1, 0],
+      [0, 1, 0, 0],
+      [0, 0, 0, 0],
+    ],
+    [
+      [0, 0, 0, 0],
+      [1, 1, 0, 0],
+      [0, 1, 1, 0],
+      [0, 0, 0, 0],
+    ],
+    [
+      [0, 1, 0, 0],
+      [1, 1, 0, 0],
+      [1, 0, 0, 0],
+      [0, 0, 0, 0],
+    ],
   ],
   J: [
-    [[1,0,0,0],[1,1,1,0],[0,0,0,0],[0,0,0,0]],
-    [[0,1,1,0],[0,1,0,0],[0,1,0,0],[0,0,0,0]],
-    [[0,0,0,0],[1,1,1,0],[0,0,1,0],[0,0,0,0]],
-    [[0,1,0,0],[0,1,0,0],[1,1,0,0],[0,0,0,0]],
+    [
+      [1, 0, 0, 0],
+      [1, 1, 1, 0],
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
+    ],
+    [
+      [0, 1, 1, 0],
+      [0, 1, 0, 0],
+      [0, 1, 0, 0],
+      [0, 0, 0, 0],
+    ],
+    [
+      [0, 0, 0, 0],
+      [1, 1, 1, 0],
+      [0, 0, 1, 0],
+      [0, 0, 0, 0],
+    ],
+    [
+      [0, 1, 0, 0],
+      [0, 1, 0, 0],
+      [1, 1, 0, 0],
+      [0, 0, 0, 0],
+    ],
   ],
   L: [
-    [[0,0,1,0],[1,1,1,0],[0,0,0,0],[0,0,0,0]],
-    [[0,1,0,0],[0,1,0,0],[0,1,1,0],[0,0,0,0]],
-    [[0,0,0,0],[1,1,1,0],[1,0,0,0],[0,0,0,0]],
-    [[1,1,0,0],[0,1,0,0],[0,1,0,0],[0,0,0,0]],
+    [
+      [0, 0, 1, 0],
+      [1, 1, 1, 0],
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
+    ],
+    [
+      [0, 1, 0, 0],
+      [0, 1, 0, 0],
+      [0, 1, 1, 0],
+      [0, 0, 0, 0],
+    ],
+    [
+      [0, 0, 0, 0],
+      [1, 1, 1, 0],
+      [1, 0, 0, 0],
+      [0, 0, 0, 0],
+    ],
+    [
+      [1, 1, 0, 0],
+      [0, 1, 0, 0],
+      [0, 1, 0, 0],
+      [0, 0, 0, 0],
+    ],
   ],
 };
 
-const COLORS: Record<PieceType, string> = {
-  I: '#00e5ff', O: '#ffe000', T: '#c000e0',
-  S: '#00e040', Z: '#ff3030', J: '#3060ff', L: '#ff9000',
+interface Palette {
+  bg: string;
+  grid: string;
+  border: string;
+  panelBg: string;
+  panelBorder: string;
+  label: string;
+  hintKey: string;
+  hintDesc: string;
+  pause: string;
+  pauseOverlay: string;
+  highlight: string; // brillo superior del bloque ('' = sin brillo)
+  pieces: Record<PieceType, string>;
+  glow: number; // shadowBlur (0 = sin brillo)
+  scanlines: boolean;
+  pixel: boolean; // imageSmoothingEnabled = !pixel
+}
+
+const SKINS: Record<SkinId, Palette> = {
+  clasico: {
+    bg: "#080812",
+    grid: "rgba(255,255,255,0.04)",
+    border: "rgba(120,120,255,0.25)",
+    panelBg: "#0b0b1e",
+    panelBorder: "rgba(255,255,255,0.07)",
+    label: "rgba(255,255,255,0.35)",
+    hintKey: "rgba(255,255,255,0.4)",
+    hintDesc: "rgba(255,255,255,0.18)",
+    pause: "#ffe000",
+    pauseOverlay: "rgba(0,0,0,0.65)",
+    highlight: "rgba(255,255,255,0.18)",
+    pieces: {
+      I: "#00e5ff",
+      O: "#ffe000",
+      T: "#c000e0",
+      S: "#00e040",
+      Z: "#ff3030",
+      J: "#3060ff",
+      L: "#ff9000",
+    },
+    glow: 0,
+    scanlines: false,
+    pixel: false,
+  },
+  neon: {
+    bg: "#0a0a18",
+    grid: "rgba(0,245,255,0.07)",
+    border: "rgba(0,245,255,0.6)",
+    panelBg: "#0a0a18",
+    panelBorder: "rgba(255,43,214,0.5)",
+    label: "#00f5ff",
+    hintKey: "#00f5ff",
+    hintDesc: "rgba(255,43,214,0.8)",
+    pause: "#f5ff00",
+    pauseOverlay: "rgba(10,10,24,0.75)",
+    highlight: "rgba(255,255,255,0.25)",
+    pieces: {
+      I: "#00f5ff",
+      O: "#f5ff00",
+      T: "#ff2bd6",
+      S: "#00ff88",
+      Z: "#ff3b5c",
+      J: "#5b6bff",
+      L: "#ff9a1f",
+    },
+    glow: 10,
+    scanlines: false,
+    pixel: false,
+  },
+  retro: {
+    bg: "#0b1a0b",
+    grid: "rgba(120,220,90,0.08)",
+    border: "#6fd24a",
+    panelBg: "#0b1a0b",
+    panelBorder: "#3e8a2a",
+    label: "#9be564",
+    hintKey: "#9be564",
+    hintDesc: "#3e8a2a",
+    pause: "#d7ff9a",
+    pauseOverlay: "rgba(11,26,11,0.75)",
+    highlight: "",
+    pieces: {
+      I: "#d7ff9a",
+      O: "#9be564",
+      T: "#6fd24a",
+      S: "#9be564",
+      Z: "#6fd24a",
+      J: "#3e8a2a",
+      L: "#d7ff9a",
+    },
+    glow: 0,
+    scanlines: true,
+    pixel: true,
+  },
 };
 
 // NES scoring multipliers for 1–4 cleared lines
@@ -104,8 +342,7 @@ function getCells(piece: Piece): Array<[number, number]> {
   const cells: Array<[number, number]> = [];
   const m = SHAPES[piece.type][piece.rotation];
   for (let r = 0; r < 4; r++)
-    for (let c = 0; c < 4; c++)
-      if (m[r][c]) cells.push([piece.y + r, piece.x + c]);
+    for (let c = 0; c < 4; c++) if (m[r][c]) cells.push([piece.y + r, piece.x + c]);
   return cells;
 }
 
@@ -119,21 +356,69 @@ function isValid(piece: Piece, board: number[][]): boolean {
 
 // SRS wall-kick tables — offsets [row, col] to try on each rotation index
 const KICKS_NORMAL: [number, number][][] = [
-  [[0,0],[-1,0],[-1,1],[0,-2],[-1,-2]],
-  [[0,0],[1,0],[1,-1],[0,2],[1,2]],
-  [[0,0],[1,0],[1,1],[0,-2],[1,-2]],
-  [[0,0],[-1,0],[-1,-1],[0,2],[-1,2]],
+  [
+    [0, 0],
+    [-1, 0],
+    [-1, 1],
+    [0, -2],
+    [-1, -2],
+  ],
+  [
+    [0, 0],
+    [1, 0],
+    [1, -1],
+    [0, 2],
+    [1, 2],
+  ],
+  [
+    [0, 0],
+    [1, 0],
+    [1, 1],
+    [0, -2],
+    [1, -2],
+  ],
+  [
+    [0, 0],
+    [-1, 0],
+    [-1, -1],
+    [0, 2],
+    [-1, 2],
+  ],
 ];
 const KICKS_I: [number, number][][] = [
-  [[0,0],[-2,0],[1,0],[-2,-1],[1,2]],
-  [[0,0],[-1,0],[2,0],[-1,2],[2,-1]],
-  [[0,0],[2,0],[-1,0],[2,1],[-1,-2]],
-  [[0,0],[1,0],[-2,0],[1,-2],[-2,1]],
+  [
+    [0, 0],
+    [-2, 0],
+    [1, 0],
+    [-2, -1],
+    [1, 2],
+  ],
+  [
+    [0, 0],
+    [-1, 0],
+    [2, 0],
+    [-1, 2],
+    [2, -1],
+  ],
+  [
+    [0, 0],
+    [2, 0],
+    [-1, 0],
+    [2, 1],
+    [-1, -2],
+  ],
+  [
+    [0, 0],
+    [1, 0],
+    [-2, 0],
+    [1, -2],
+    [-2, 1],
+  ],
 ];
 
 function tryRotate(piece: Piece, board: number[][]): Piece | null {
   const nextRot = (piece.rotation + 1) % 4;
-  const kicks = piece.type === 'I' ? KICKS_I : KICKS_NORMAL;
+  const kicks = piece.type === "I" ? KICKS_I : KICKS_NORMAL;
   for (const [dr, dc] of kicks[piece.rotation]) {
     const p: Piece = { ...piece, rotation: nextRot, y: piece.y + dr, x: piece.x + dc };
     if (isValid(p, board)) return p;
@@ -149,30 +434,49 @@ function ghostY(piece: Piece, board: number[][]): number {
 
 function drawBlock(
   ctx: CanvasRenderingContext2D,
-  col: number, row: number,
-  color: string, alpha = 1,
+  col: number,
+  row: number,
+  color: string,
+  pal: Palette,
+  alpha = 1
 ) {
   ctx.globalAlpha = alpha;
   ctx.fillStyle = color;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = pal.glow;
   ctx.fillRect(col * CELL + 1, row * CELL + 1, CELL - 2, CELL - 2);
+  ctx.shadowBlur = 0;
   // subtle top-edge highlight
-  ctx.fillStyle = 'rgba(255,255,255,0.18)';
-  ctx.fillRect(col * CELL + 2, row * CELL + 2, CELL - 4, 3);
+  if (pal.highlight) {
+    ctx.fillStyle = pal.highlight;
+    ctx.fillRect(col * CELL + 2, row * CELL + 2, CELL - 4, 3);
+  }
   ctx.globalAlpha = 1;
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function CaidaGame({
-  paused, onScoreChange, onLivesChange, onLevelChange, onGameOver,
+  paused,
+  onScoreChange,
+  onLivesChange,
+  onLevelChange,
+  onGameOver,
+  skin = "clasico",
 }: CaidaGameProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const skinRef = useRef<SkinId>(skin);
+  useEffect(() => {
+    skinRef.current = skin;
+  }, [skin]);
 
   // Refs so the game loop always reads the latest prop values without re-running
   const pausedRef = useRef(paused);
   const cbRef = useRef({ onScoreChange, onLivesChange, onLevelChange, onGameOver });
 
-  useEffect(() => { pausedRef.current = paused; }, [paused]);
+  useEffect(() => {
+    pausedRef.current = paused;
+  }, [paused]);
   useEffect(() => {
     cbRef.current = { onScoreChange, onLivesChange, onLevelChange, onGameOver };
   }, [onScoreChange, onLivesChange, onLevelChange, onGameOver]);
@@ -180,7 +484,7 @@ export default function CaidaGame({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d')!;
+    const ctx = canvas.getContext("2d")!;
 
     // ── Mutable game state (plain variables in closure) ──
     let board = emptyBoard();
@@ -211,7 +515,10 @@ export default function CaidaGame({
     function lockPiece() {
       // Check for overflow (piece locked above row 0)
       for (const [r] of getCells(current)) {
-        if (r < 0) { loseLife(); return; }
+        if (r < 0) {
+          loseLife();
+          return;
+        }
       }
 
       const colorIdx = PIECE_TYPES.indexOf(current.type) + 1;
@@ -221,7 +528,7 @@ export default function CaidaGame({
       let cleared = 0;
       const nextBoard: number[][] = [];
       for (let r = 0; r < ROWS; r++) {
-        if (board[r].every(v => v !== 0)) cleared++;
+        if (board[r].every((v) => v !== 0)) cleared++;
         else nextBoard.push(board[r]);
       }
       while (nextBoard.length < ROWS) nextBoard.unshift(Array(COLS).fill(0));
@@ -244,27 +551,25 @@ export default function CaidaGame({
     // ── Input ──
     function handleKey(e: KeyboardEvent) {
       if (over || pausedRef.current) return;
-      if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', ' '].includes(e.key))
+      if (["ArrowLeft", "ArrowRight", "ArrowDown", "ArrowUp", " "].includes(e.key))
         e.preventDefault();
 
-      if (e.key === 'ArrowLeft') {
+      if (e.key === "ArrowLeft") {
         const p = { ...current, x: current.x - 1 };
         if (isValid(p, board)) current = p;
-
-      } else if (e.key === 'ArrowRight') {
+      } else if (e.key === "ArrowRight") {
         const p = { ...current, x: current.x + 1 };
         if (isValid(p, board)) current = p;
-
-      } else if (e.key === 'ArrowDown') {
+      } else if (e.key === "ArrowDown") {
         const p = { ...current, y: current.y + 1 };
-        if (isValid(p, board)) { current = p; acc = 0; }
-        else lockPiece();
-
-      } else if (e.key === 'ArrowUp') {
+        if (isValid(p, board)) {
+          current = p;
+          acc = 0;
+        } else lockPiece();
+      } else if (e.key === "ArrowUp") {
         const r = tryRotate(current, board);
         if (r) current = r;
-
-      } else if (e.key === ' ') {
+      } else if (e.key === " ") {
         const gy = ghostY(current, board);
         score += (gy - current.y) * 2;
         cbRef.current.onScoreChange(score);
@@ -277,11 +582,13 @@ export default function CaidaGame({
     // ── Render ──
     function draw() {
       // Background
-      ctx.fillStyle = '#080812';
+      const pal = SKINS[skinRef.current];
+      ctx.imageSmoothingEnabled = !pal.pixel;
+      ctx.fillStyle = pal.bg;
       ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
       // Subtle grid
-      ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+      ctx.strokeStyle = pal.grid;
       ctx.lineWidth = 1;
       for (let c = 0; c <= COLS; c++) {
         ctx.beginPath();
@@ -299,7 +606,7 @@ export default function CaidaGame({
       // Locked cells
       for (let r = 0; r < ROWS; r++)
         for (let c = 0; c < COLS; c++)
-          if (board[r][c]) drawBlock(ctx, c, r, COLORS[PIECE_TYPES[board[r][c] - 1]]);
+          if (board[r][c]) drawBlock(ctx, c, r, pal.pieces[PIECE_TYPES[board[r][c] - 1]], pal);
 
       if (!over) {
         // Ghost piece
@@ -307,10 +614,10 @@ export default function CaidaGame({
         for (const [r, c] of getCells({ ...current, y: gy })) {
           if (r >= 0 && r < ROWS && c >= 0 && c < COLS) {
             ctx.globalAlpha = 0.2;
-            ctx.fillStyle = COLORS[current.type];
+            ctx.fillStyle = pal.pieces[current.type];
             ctx.fillRect(c * CELL + 1, r * CELL + 1, CELL - 2, CELL - 2);
             ctx.globalAlpha = 1;
-            ctx.strokeStyle = COLORS[current.type];
+            ctx.strokeStyle = pal.pieces[current.type];
             ctx.lineWidth = 1;
             ctx.strokeRect(c * CELL + 1.5, r * CELL + 1.5, CELL - 3, CELL - 3);
           }
@@ -318,27 +625,30 @@ export default function CaidaGame({
 
         // Active piece
         for (const [r, c] of getCells(current))
-          if (r >= 0) drawBlock(ctx, c, r, COLORS[current.type]);
+          if (r >= 0) drawBlock(ctx, c, r, pal.pieces[current.type], pal);
       }
 
       // Board border
-      ctx.strokeStyle = 'rgba(120,120,255,0.25)';
+      ctx.strokeStyle = pal.border;
       ctx.lineWidth = 2;
+      ctx.shadowColor = pal.border;
+      ctx.shadowBlur = pal.glow;
       ctx.strokeRect(1, 1, COLS * CELL - 2, ROWS * CELL - 2);
+      ctx.shadowBlur = 0;
 
       // ── Side panel ──
       const px = COLS * CELL;
-      ctx.fillStyle = '#0b0b1e';
+      ctx.fillStyle = pal.panelBg;
       ctx.fillRect(px, 0, PANEL_W, CANVAS_H);
-      ctx.strokeStyle = 'rgba(255,255,255,0.07)';
+      ctx.strokeStyle = pal.panelBorder;
       ctx.lineWidth = 1;
       ctx.strokeRect(px, 0, PANEL_W, CANVAS_H);
 
       // NEXT label
-      ctx.fillStyle = 'rgba(255,255,255,0.35)';
-      ctx.font = 'bold 9px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText('NEXT', px + PANEL_W / 2, 20);
+      ctx.fillStyle = pal.label;
+      ctx.font = "bold 9px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("NEXT", px + PANEL_W / 2, 20);
 
       // Next piece preview (4×4 grid, cell size 16)
       const ps = 16;
@@ -348,44 +658,58 @@ export default function CaidaGame({
       for (let r = 0; r < 4; r++)
         for (let c = 0; c < 4; c++)
           if (nm[r][c]) {
-            ctx.fillStyle = COLORS[next];
+            ctx.fillStyle = pal.pieces[next];
+            ctx.shadowColor = pal.pieces[next];
+            ctx.shadowBlur = pal.glow;
             ctx.fillRect(offX + c * ps + 1, offY + r * ps + 1, ps - 2, ps - 2);
-            ctx.fillStyle = 'rgba(255,255,255,0.18)';
-            ctx.fillRect(offX + c * ps + 2, offY + r * ps + 2, ps - 4, 3);
+            ctx.shadowBlur = 0;
+            if (pal.highlight) {
+              ctx.fillStyle = pal.highlight;
+              ctx.fillRect(offX + c * ps + 2, offY + r * ps + 2, ps - 4, 3);
+            }
           }
 
       // Controls hint
       const hints: [string, string][] = [
-        ['← →', 'MOVER'],
-        ['↑', 'ROTAR'],
-        ['↓', 'BAJAR'],
-        ['SPC', 'DROP'],
+        ["← →", "MOVER"],
+        ["↑", "ROTAR"],
+        ["↓", "BAJAR"],
+        ["SPC", "DROP"],
       ];
-      ctx.font = '8px monospace';
+      ctx.font = "8px monospace";
       hints.forEach(([key, desc], i) => {
         const y = CANVAS_H - 58 + i * 14;
-        ctx.fillStyle = 'rgba(255,255,255,0.4)';
-        ctx.textAlign = 'right';
+        ctx.fillStyle = pal.hintKey;
+        ctx.textAlign = "right";
         ctx.fillText(key, px + 44, y);
-        ctx.fillStyle = 'rgba(255,255,255,0.18)';
-        ctx.textAlign = 'left';
+        ctx.fillStyle = pal.hintDesc;
+        ctx.textAlign = "left";
         ctx.fillText(desc, px + 48, y);
       });
 
       // Pause overlay
       if (pausedRef.current && !over) {
-        ctx.fillStyle = 'rgba(0,0,0,0.65)';
+        ctx.fillStyle = pal.pauseOverlay;
         ctx.fillRect(0, 0, COLS * CELL, ROWS * CELL);
-        ctx.fillStyle = '#ffe000';
-        ctx.font = 'bold 16px monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText('PAUSA', COLS * CELL / 2, ROWS * CELL / 2);
+        ctx.fillStyle = pal.pause;
+        ctx.font = "bold 16px monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("PAUSA", (COLS * CELL) / 2, (ROWS * CELL) / 2);
+      }
+
+      // Scanlines (retro)
+      if (pal.scanlines) {
+        ctx.fillStyle = "rgba(0,0,0,0.18)";
+        for (let y = 0; y < CANVAS_H; y += 3) ctx.fillRect(0, y, CANVAS_W, 1);
       }
     }
 
     // ── Main loop ──
     function loop(ts: number) {
-      if (over) { draw(); return; }
+      if (over) {
+        draw();
+        return;
+      }
 
       const dt = lastTs > 0 ? ts - lastTs : 0;
       lastTs = ts;
@@ -410,12 +734,12 @@ export default function CaidaGame({
     cbRef.current.onLivesChange(3);
     cbRef.current.onLevelChange(0);
 
-    window.addEventListener('keydown', handleKey);
+    window.addEventListener("keydown", handleKey);
     rafId = requestAnimationFrame(loop);
 
     return () => {
       cancelAnimationFrame(rafId);
-      window.removeEventListener('keydown', handleKey);
+      window.removeEventListener("keydown", handleKey);
     };
   }, []);
 
@@ -424,7 +748,7 @@ export default function CaidaGame({
       ref={canvasRef}
       width={CANVAS_W}
       height={CANVAS_H}
-      style={{ display: 'block', margin: '0 auto', imageRendering: 'pixelated' }}
+      style={{ display: "block", margin: "0 auto", imageRendering: "pixelated" }}
     />
   );
 }
