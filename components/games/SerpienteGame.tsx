@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import type { SkinId } from "@/lib/skins";
+import { useResponsiveCanvas } from "@/hooks/useResponsiveCanvas";
 
 interface Palette {
   bg: string;
@@ -137,10 +138,24 @@ export default function SerpienteGame({
   const skinRef = useRef<SkinId>(skin);
   const rafRef = useRef<number>(0);
   const callbacksRef = useRef({ onScoreChange, onLivesChange, onLevelChange, onGameOver });
+  const scaleRef = useRef(1);
+  const redrawRef = useRef<() => void>(() => {});
+  const { ref: wrapRef, scale, cssW, cssH } = useResponsiveCanvas(COLS * CELL, ROWS * CELL);
 
   useEffect(() => {
     callbacksRef.current = { onScoreChange, onLivesChange, onLevelChange, onGameOver };
   });
+
+  // Redimensiona el backing store al cambiar la escala y redibuja
+  // (asignar canvas.width/height borra el canvas, y el loop puede estar detenido).
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    scaleRef.current = scale;
+    canvas.width = cssW;
+    canvas.height = cssH;
+    redrawRef.current();
+  }, [scale, cssW, cssH]);
 
   useEffect(() => {
     pausedRef.current = paused;
@@ -157,6 +172,8 @@ export default function SerpienteGame({
 
     function draw(s: GameState) {
       const p = SKINS[skinRef.current] ?? SKINS.clasico;
+      const k = scaleRef.current;
+      ctx.setTransform(k, 0, 0, k, 0, 0);
       ctx.imageSmoothingEnabled = p.roundFood;
       ctx.shadowBlur = 0;
       ctx.fillStyle = p.bg;
@@ -300,21 +317,40 @@ export default function SerpienteGame({
     callbacksRef.current.onScoreChange(0);
     callbacksRef.current.onLevelChange(1);
 
+    redrawRef.current = () => draw(stateRef.current);
+
     window.addEventListener("keydown", handleKey);
     rafRef.current = requestAnimationFrame(loop);
 
     return () => {
+      redrawRef.current = () => {};
       window.removeEventListener("keydown", handleKey);
       cancelAnimationFrame(rafRef.current);
     };
   }, []);
 
   return (
-    <canvas
-      ref={canvasRef}
-      width={COLS * CELL}
-      height={ROWS * CELL}
-      style={{ display: "block", background: (SKINS[skin] ?? SKINS.clasico).bg }}
-    />
+    <div
+      ref={wrapRef}
+      style={{
+        width: "100%",
+        height: "100%",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <canvas
+        ref={canvasRef}
+        width={cssW}
+        height={cssH}
+        style={{
+          display: "block",
+          width: cssW,
+          height: cssH,
+          background: (SKINS[skin] ?? SKINS.clasico).bg,
+        }}
+      />
+    </div>
   );
 }

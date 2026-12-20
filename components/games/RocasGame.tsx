@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { useResponsiveCanvas } from '@/hooks/useResponsiveCanvas';
 
 export type SkinId = 'clasico' | 'neon' | 'retro';
 
@@ -125,6 +126,10 @@ function dist(a: Vec2, b: Vec2) {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
+// Tamaño lógico del mundo; el canvas se escala a la pantalla con useResponsiveCanvas.
+const W = 480;
+const H = 640;
+
 export default function RocasGame({
   skin = 'clasico',
   paused,
@@ -134,6 +139,8 @@ export default function RocasGame({
   onGameOver,
 }: RocasGameProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const scaleRef = useRef(1);
+  const { ref: wrapRef, scale, cssW, cssH } = useResponsiveCanvas(W, H);
   const stateRef = useRef({
     ship: null as Ship | null,
     bullets: [] as Bullet[],
@@ -165,6 +172,15 @@ export default function RocasGame({
     skinRef.current = skin;
   }, [skin]);
 
+  // Redimensiona el backing store al cambiar la escala. El loop redibuja en cada frame.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    scaleRef.current = scale;
+    canvas.width = cssW;
+    canvas.height = cssH;
+  }, [scale, cssW, cssH]);
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -172,15 +188,9 @@ export default function RocasGame({
     const ctx = canvas.getContext('2d')!;
     const s = stateRef.current;
 
-    function resize() {
-      if (!canvas) return;
-      canvas.width = canvas.offsetWidth;
-      canvas.height = canvas.offsetHeight;
-    }
-
     function initShip(): Ship {
       return {
-        pos: { x: canvas!.width / 2, y: canvas!.height / 2 },
+        pos: { x: W / 2, y: H / 2 },
         vel: { x: 0, y: 0 },
         angle: -Math.PI / 2,
         thrusting: false,
@@ -195,14 +205,13 @@ export default function RocasGame({
         let pos: Vec2;
         let tries = 0;
         do {
-          pos = { x: Math.random() * canvas!.width, y: Math.random() * canvas!.height };
+          pos = { x: Math.random() * W, y: Math.random() * H };
         } while (dist(pos, s.ship!.pos) < 120 && ++tries < 100);
         s.rocks.push(makeRock(pos, 48, Math.floor(Math.random() * 1000)));
       }
     }
 
     function init() {
-      resize();
       s.ship = initShip();
       s.bullets = [];
       s.rocks = [];
@@ -230,8 +239,8 @@ export default function RocasGame({
 
     function update() {
       const ship = s.ship!;
-      const w = canvas!.width;
-      const h = canvas!.height;
+      const w = W;
+      const h = H;
 
       // Rotation
       if (s.keys['ArrowLeft'] || s.keys['a']) ship.angle -= ROT_SPEED;
@@ -318,8 +327,8 @@ export default function RocasGame({
     }
 
     function spawnUfo() {
-      const w = canvas!.width;
-      const h = canvas!.height;
+      const w = W;
+      const h = H;
       const side = Math.floor(Math.random() * 4);
       let pos: Vec2;
       if (side === 0) pos = { x: 0, y: Math.random() * h };
@@ -412,8 +421,8 @@ export default function RocasGame({
 
     function loseLife() {
       const ship = s.ship!;
-      const w = canvas!.width;
-      const h = canvas!.height;
+      const w = W;
+      const h = H;
       s.lives--;
       callbacksRef.current.onLivesChange(s.lives);
       if (s.lives <= 0) {
@@ -428,8 +437,10 @@ export default function RocasGame({
     }
 
     function draw() {
-      const w = canvas!.width;
-      const h = canvas!.height;
+      const w = W;
+      const h = H;
+      const k = scaleRef.current;
+      ctx.setTransform(k, 0, 0, k, 0, 0);
       const pal = SKINS[skinRef.current] ?? SKINS.clasico;
       ctx.imageSmoothingEnabled = !pal.pixelated;
       ctx.shadowBlur = 0;
@@ -529,77 +540,34 @@ export default function RocasGame({
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
 
-    let started = false;
-    const ro = new ResizeObserver(() => {
-      resize();
-      if (!started && canvas.width > 0 && canvas.height > 0) {
-        started = true;
-        init();
-        rafRef.current = requestAnimationFrame(loop);
-      }
-    });
-    ro.observe(canvas);
-
-    // Try immediately in case layout is already done
-    if (canvas.offsetWidth > 0 && canvas.offsetHeight > 0) {
-      started = true;
-      init();
-      rafRef.current = requestAnimationFrame(loop);
-    }
+    init();
+    rafRef.current = requestAnimationFrame(loop);
 
     return () => {
       cancelAnimationFrame(rafRef.current);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
-      ro.disconnect();
     };
   }, []);
 
-  const setKey = (key: string, down: boolean) => {
-    stateRef.current.keys[key] = down;
-  };
-
   return (
-    <div style={{ position: 'relative', width: '100%', height: '100%' }}>
-      <canvas ref={canvasRef} style={{ width: '100%', height: '100%', display: 'block' }} />
-      {/* Touch controls */}
-      <div
-        className="rocas-touch-controls"
-        style={{
-          position: 'absolute', bottom: 12, left: 0, right: 0,
-          display: 'flex', justifyContent: 'space-between', padding: '0 16px',
-          pointerEvents: 'none',
-        }}
-      >
-        <div style={{ display: 'flex', gap: 10, pointerEvents: 'auto' }}>
-          <button
-            className="touch-btn"
-            onPointerDown={() => setKey('ArrowLeft', true)}
-            onPointerUp={() => setKey('ArrowLeft', false)}
-            onPointerLeave={() => setKey('ArrowLeft', false)}
-          >◄</button>
-          <button
-            className="touch-btn"
-            onPointerDown={() => setKey('ArrowRight', true)}
-            onPointerUp={() => setKey('ArrowRight', false)}
-            onPointerLeave={() => setKey('ArrowRight', false)}
-          >►</button>
-        </div>
-        <div style={{ display: 'flex', gap: 10, pointerEvents: 'auto' }}>
-          <button
-            className="touch-btn"
-            onPointerDown={() => setKey('ArrowUp', true)}
-            onPointerUp={() => setKey('ArrowUp', false)}
-            onPointerLeave={() => setKey('ArrowUp', false)}
-          >▲</button>
-          <button
-            className="touch-btn"
-            onPointerDown={() => setKey(' ', true)}
-            onPointerUp={() => setKey(' ', false)}
-            onPointerLeave={() => setKey(' ', false)}
-          >●</button>
-        </div>
-      </div>
+    <div
+      ref={wrapRef}
+      style={{
+        position: 'relative',
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <canvas
+        ref={canvasRef}
+        width={cssW}
+        height={cssH}
+        style={{ display: 'block', width: cssW, height: cssH }}
+      />
     </div>
   );
 }

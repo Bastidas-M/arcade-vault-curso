@@ -1,19 +1,22 @@
-'use client';
+"use client";
 
-import { useState, useEffect } from 'react';
-import dynamic from 'next/dynamic';
-import { fetchGame } from '@/lib/games';
-import { supabase } from '@/lib/supabase';
-import { useUser } from '@/context/UserContext';
-import type { GameRow } from '@/lib/games';
-import type { Route } from '@/lib/types';
-import { SKIN_OPTIONS, SKINNABLE_GAMES, type SkinId } from '@/lib/skins';
+import { useState, useEffect } from "react";
+import dynamic from "next/dynamic";
+import { fetchGame } from "@/lib/games";
+import { supabase } from "@/lib/supabase";
+import { useUser } from "@/context/UserContext";
+import type { GameRow } from "@/lib/games";
+import type { Route } from "@/lib/types";
+import { SKIN_OPTIONS, SKINNABLE_GAMES, type SkinId } from "@/lib/skins";
+import TouchControls from "@/components/TouchControls";
 
-const RocasGame        = dynamic(() => import('@/components/games/RocasGame'),        { ssr: false });
-const CaidaGame        = dynamic(() => import('@/components/games/CaidaGame'),        { ssr: false });
-const BloqueBusterGame = dynamic(() => import('@/components/games/BloqueBusterGame'), { ssr: false });
-const SerpienteGame    = dynamic(() => import('@/components/games/SerpienteGame'),    { ssr: false });
-const CruceNeonGame    = dynamic(() => import('@/components/games/CruceNeonGame'),    { ssr: false });
+const RocasGame = dynamic(() => import("@/components/games/RocasGame"), { ssr: false });
+const CaidaGame = dynamic(() => import("@/components/games/CaidaGame"), { ssr: false });
+const BloqueBusterGame = dynamic(() => import("@/components/games/BloqueBusterGame"), {
+  ssr: false,
+});
+const SerpienteGame = dynamic(() => import("@/components/games/SerpienteGame"), { ssr: false });
+const CruceNeonGame = dynamic(() => import("@/components/games/CruceNeonGame"), { ssr: false });
 
 interface GamePlayerProps {
   id: string;
@@ -29,24 +32,25 @@ export default function GamePlayer({ id, navigate }: GamePlayerProps) {
   const [level, setLevel] = useState(1);
   const [paused, setPaused] = useState(false);
   const [over, setOver] = useState(false);
-  const [name, setName] = useState(user ? user.name : 'INVITADO');
+  const [name, setName] = useState(user ? user.name : "INVITADO");
   const [saved, setSaved] = useState(false);
   const [restartKey, setRestartKey] = useState(0);
-  const [skin, setSkin] = useState<SkinId>('clasico');
+  const [skin, setSkin] = useState<SkinId>("clasico");
 
-  const isRocas        = id === 'rocas';
-  const isCaida        = id === 'caida';
-  const isBloqueBuster = id === 'bloque-buster';
-  const isSerpiente    = id === 'serpiente';
-  const isCruceNeon    = id === 'cruce-neon';
-  const hasSkins       = SKINNABLE_GAMES.includes(id);
+  const isRocas = id === "rocas";
+  const isCaida = id === "caida";
+  const isBloqueBuster = id === "bloque-buster";
+  const isSerpiente = id === "serpiente";
+  const isCruceNeon = id === "cruce-neon";
+  const hasSkins = SKINNABLE_GAMES.includes(id);
 
   useEffect(() => {
     fetchGame(id).then(setGame);
   }, [id]);
 
   useEffect(() => {
-    if (isRocas || isCaida || isBloqueBuster || isSerpiente || isCruceNeon || over || paused) return;
+    if (isRocas || isCaida || isBloqueBuster || isSerpiente || isCruceNeon || over || paused)
+      return;
     const t = setInterval(() => setScore((s) => s + Math.floor(10 + Math.random() * 90)), 220);
     return () => clearInterval(t);
   }, [isRocas, isCaida, isBloqueBuster, isSerpiente, isCruceNeon, over, paused]);
@@ -57,13 +61,17 @@ export default function GamePlayer({ id, navigate }: GamePlayerProps) {
   }, [isRocas, isCaida, isBloqueBuster, isSerpiente, isCruceNeon, score]);
 
   const restart = () => {
-    setScore(0); setLives(3); setLevel(1);
-    setPaused(false); setOver(false); setSaved(false);
+    setScore(0);
+    setLives(3);
+    setLevel(1);
+    setPaused(false);
+    setOver(false);
+    setSaved(false);
     setRestartKey((k) => k + 1);
   };
 
   const handleSave = async () => {
-    await supabase.from('scores').insert({
+    await supabase.from("scores").insert({
       game_id: id,
       player_name: name,
       score,
@@ -76,22 +84,24 @@ export default function GamePlayer({ id, navigate }: GamePlayerProps) {
   return (
     <div className="av-player fade-in">
       <div className="player-hud">
-        <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap' }}>
+        <div className="hud-stats">
           <div className="hud-stat">
             <div className="l">Jugador</div>
-            <div className="v" style={{ color: 'var(--ink)' }}>{name}</div>
+            <div className="v" style={{ color: "var(--ink)" }}>
+              {name}
+            </div>
           </div>
           <div className="hud-stat">
             <div className="l">Puntuación</div>
-            <div className="v">{score.toLocaleString('es-ES')}</div>
+            <div className="v">{score.toLocaleString("es-ES")}</div>
           </div>
           <div className="hud-stat lives">
             <div className="l">Vidas</div>
-            <div className="v">{'♥ '.repeat(lives).trim() || '—'}</div>
+            <div className="v">{"♥ ".repeat(lives).trim() || "—"}</div>
           </div>
           <div className="hud-stat level">
             <div className="l">Nivel</div>
-            <div className="v">{String(level).padStart(2, '0')}</div>
+            <div className="v">{String(level).padStart(2, "0")}</div>
           </div>
         </div>
         <div className="hud-actions">
@@ -103,15 +113,19 @@ export default function GamePlayer({ id, navigate }: GamePlayerProps) {
               onChange={(e) => setSkin(e.target.value as SkinId)}
             >
               {SKIN_OPTIONS.map((o) => (
-                <option key={o.id} value={o.id}>TEMA: {o.label}</option>
+                <option key={o.id} value={o.id}>
+                  TEMA: {o.label}
+                </option>
               ))}
             </select>
           )}
           <button className="btn yellow" onClick={() => setPaused((p) => !p)}>
-            {paused ? 'REANUDAR' : 'PAUSA'}
+            {paused ? "REANUDAR" : "PAUSA"}
           </button>
-          <button className="btn magenta" onClick={() => setOver(true)}>FIN</button>
-          <button className="btn ghost" onClick={() => navigate({ name: 'detalle', id: game.id })}>
+          <button className="btn magenta" onClick={() => setOver(true)}>
+            FIN
+          </button>
+          <button className="btn ghost" onClick={() => navigate({ name: "detalle", id: game.id })}>
             SALIR
           </button>
         </div>
@@ -177,10 +191,20 @@ export default function GamePlayer({ id, navigate }: GamePlayerProps) {
             </div>
           )}
           {paused && (
-            <div className="crt-content" style={{ background: 'rgba(0,0,0,0.6)', zIndex: 5 }}>
+            <div className="crt-content" style={{ background: "rgba(0,0,0,0.6)", zIndex: 5 }}>
               <div>
-                <div className="pixel neon-yellow" style={{ fontSize: 22 }}>EN PAUSA</div>
-                <div className="mono" style={{ fontSize: 11, color: 'var(--ink-dim)', marginTop: 10, letterSpacing: '0.16em' }}>
+                <div className="pixel neon-yellow" style={{ fontSize: 22 }}>
+                  EN PAUSA
+                </div>
+                <div
+                  className="mono"
+                  style={{
+                    fontSize: 11,
+                    color: "var(--ink-dim)",
+                    marginTop: 10,
+                    letterSpacing: "0.16em",
+                  }}
+                >
                   PULSA REANUDAR PARA CONTINUAR
                 </div>
               </div>
@@ -194,12 +218,14 @@ export default function GamePlayer({ id, navigate }: GamePlayerProps) {
         </div>
       </div>
 
+      {!over && <TouchControls key={restartKey} gameId={game.id} paused={paused} />}
+
       {over && (
         <div className="modal-bd">
           <div className="modal">
             <h2>FIN DEL JUEGO</h2>
             <div className="final-label">PUNTUACIÓN FINAL</div>
-            <div className="final">{score.toLocaleString('es-ES')}</div>
+            <div className="final">{score.toLocaleString("es-ES")}</div>
             {!saved ? (
               <div className="input-row">
                 <input
@@ -215,8 +241,10 @@ export default function GamePlayer({ id, navigate }: GamePlayerProps) {
               <div className="toast-saved">▸ PUNTUACIÓN GUARDADA_</div>
             )}
             <div className="actions">
-              <button className="btn" onClick={restart}>JUGAR DE NUEVO</button>
-              <button className="btn magenta" onClick={() => navigate({ name: 'biblioteca' })}>
+              <button className="btn" onClick={restart}>
+                JUGAR DE NUEVO
+              </button>
+              <button className="btn magenta" onClick={() => navigate({ name: "biblioteca" })}>
                 VOLVER AL VAULT
               </button>
             </div>

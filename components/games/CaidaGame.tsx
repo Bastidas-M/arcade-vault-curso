@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import type { SkinId } from "@/lib/skins";
+import { useResponsiveCanvas } from "@/hooks/useResponsiveCanvas";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -465,6 +466,9 @@ export default function CaidaGame({
   skin = "clasico",
 }: CaidaGameProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const scaleRef = useRef(1);
+  const redrawRef = useRef<() => void>(() => {});
+  const { ref: wrapRef, scale, cssW, cssH } = useResponsiveCanvas(CANVAS_W, CANVAS_H);
   const skinRef = useRef<SkinId>(skin);
   useEffect(() => {
     skinRef.current = skin;
@@ -480,6 +484,17 @@ export default function CaidaGame({
   useEffect(() => {
     cbRef.current = { onScoreChange, onLivesChange, onLevelChange, onGameOver };
   }, [onScoreChange, onLivesChange, onLevelChange, onGameOver]);
+
+  // Redimensiona el backing store al cambiar la escala y redibuja
+  // (asignar canvas.width/height borra el canvas y el loop se detiene tras el game-over).
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    scaleRef.current = scale;
+    canvas.width = cssW;
+    canvas.height = cssH;
+    redrawRef.current();
+  }, [scale, cssW, cssH]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -582,6 +597,8 @@ export default function CaidaGame({
     // ── Render ──
     function draw() {
       // Background
+      const k = scaleRef.current;
+      ctx.setTransform(k, 0, 0, k, 0, 0);
       const pal = SKINS[skinRef.current];
       ctx.imageSmoothingEnabled = !pal.pixel;
       ctx.fillStyle = pal.bg;
@@ -736,19 +753,32 @@ export default function CaidaGame({
 
     window.addEventListener("keydown", handleKey);
     rafId = requestAnimationFrame(loop);
+    redrawRef.current = draw;
 
     return () => {
+      redrawRef.current = () => {};
       cancelAnimationFrame(rafId);
       window.removeEventListener("keydown", handleKey);
     };
   }, []);
 
   return (
-    <canvas
-      ref={canvasRef}
-      width={CANVAS_W}
-      height={CANVAS_H}
-      style={{ display: "block", margin: "0 auto", imageRendering: "pixelated" }}
-    />
+    <div
+      ref={wrapRef}
+      style={{
+        width: "100%",
+        height: "100%",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <canvas
+        ref={canvasRef}
+        width={cssW}
+        height={cssH}
+        style={{ display: "block", width: cssW, height: cssH }}
+      />
+    </div>
   );
 }

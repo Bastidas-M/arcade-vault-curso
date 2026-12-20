@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { useResponsiveCanvas } from '@/hooks/useResponsiveCanvas';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -80,6 +81,9 @@ export default function BloqueBusterGame({
   paused, onScoreChange, onLivesChange, onLevelChange, onGameOver,
 }: GameProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const scaleRef = useRef(1);
+  const redrawRef = useRef<() => void>(() => {});
+  const { ref: wrapRef, scale, cssW, cssH } = useResponsiveCanvas(W, H);
 
   // Refs so the game loop always reads the latest prop values without re-running
   const pausedRef = useRef(paused);
@@ -89,6 +93,17 @@ export default function BloqueBusterGame({
   useEffect(() => {
     cbRef.current = { onScoreChange, onLivesChange, onLevelChange, onGameOver };
   }, [onScoreChange, onLivesChange, onLevelChange, onGameOver]);
+
+  // Resize the backing store when the scale changes and redraw immediately
+  // (assigning canvas.width/height clears it, and the loop stops after game over).
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    scaleRef.current = scale;
+    canvas.width = cssW;
+    canvas.height = cssH;
+    redrawRef.current();
+  }, [scale, cssW, cssH]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -216,6 +231,8 @@ export default function BloqueBusterGame({
 
     // ── Draw ──────────────────────────────────────────────────────────────────
     function draw() {
+      const k = scaleRef.current;
+      ctx.setTransform(k, 0, 0, k, 0, 0);
       ctx.fillStyle = '#080812';
       ctx.fillRect(0, 0, W, H);
 
@@ -296,8 +313,10 @@ export default function BloqueBusterGame({
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
     rafId = requestAnimationFrame(loop);
+    redrawRef.current = draw;
 
     return () => {
+      redrawRef.current = () => {};
       cancelAnimationFrame(rafId);
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
@@ -305,11 +324,22 @@ export default function BloqueBusterGame({
   }, []);
 
   return (
-    <canvas
-      ref={canvasRef}
-      width={W}
-      height={H}
-      style={{ display: 'block', margin: '0 auto', imageRendering: 'pixelated' }}
-    />
+    <div
+      ref={wrapRef}
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <canvas
+        ref={canvasRef}
+        width={cssW}
+        height={cssH}
+        style={{ display: 'block', width: cssW, height: cssH }}
+      />
+    </div>
   );
 }
