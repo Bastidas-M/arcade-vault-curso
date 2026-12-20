@@ -6,13 +6,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Arcade Vault is an online platform for playing games and competing for the highest score. It is currently a fresh `create-next-app` scaffold (only `app/layout.tsx` and `app/page.tsx` exist).
+Arcade Vault is an online platform for playing games and competing for the highest score. Users can browse a game catalog, play Canvas-based games, submit scores, and view the Hall of Fame leaderboard.
 
 Development follows **Spec Driven Design** using the `/spec` and `/spec-impl` skills from [Klerith/fernando-skills](https://github.com/Klerith/fernando-skills), installed with:
 
 ```bash
 npx skills@latest add Klerith/fernando-skills
 ```
+
+Specs live in `specs/` and are numbered sequentially (`01-mvp-visual.md`, `02-home-y-about.md`, …).
 
 ## Commands
 
@@ -32,6 +34,52 @@ No test framework is configured yet.
 - **Tailwind CSS v4** is wired through a Turbopack CSS loader rule (`@tailwindcss/turbopack`), not PostCSS. Theme tokens live in `app/globals.css` via `@import "tailwindcss"` and `@theme inline` (there is no `tailwind.config.*`).
 - Layout props use the generated global type `LayoutProps<"/">` (likewise `PageProps<...>`) rather than hand-written prop types.
 - Path alias: `@/*` → project root.
+- **Supabase** is used for the game catalog (`games` table) and global leaderboard (`scores` table). Client is initialized in `lib/supabase.ts`. Env vars required: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+
+## Architecture
+
+### Routing (App Router)
+| Route | Page | Component |
+|---|---|---|
+| `/home` | `app/home/page.tsx` | `components/Home.tsx` |
+| `/games` | `app/games/page.tsx` | `components/Library.tsx` |
+| `/games/[id]` | `app/games/[id]/page.tsx` | `components/GameDetail.tsx` |
+| `/games/[id]/play` | `app/games/[id]/play/page.tsx` | `components/GamePlayer.tsx` |
+| `/hall-of-fame` | `app/hall-of-fame/page.tsx` | `components/HallOfFame.tsx` |
+| `/auth` | `app/auth/page.tsx` | `components/Auth.tsx` |
+| `/about` | `app/about/page.tsx` | `components/About.tsx` |
+
+### Key libraries
+- `lib/types.ts` — shared TypeScript interfaces (`Game`, `ScoreRow`, `User`, `Route`, `RouteName`)
+- `lib/routes.ts` — `routeToPath()` and `pathnameToRouteName()` helpers
+- `lib/supabase.ts` — Supabase client + `ScoreRow` interface
+- `lib/games.ts` — `fetchGames()`, `fetchGame()` from Supabase `games` table
+- `lib/data.ts` — static fallback data
+- `context/UserContext.tsx` — global user state (name)
+- `hooks/useNavigate.ts` — programmatic navigation hook
+- `app/api/contact/route.ts` — contact form API route (email sending)
+
+### Games (Canvas 2D, `components/games/`)
+Each game is a self-contained `'use client'` React component that renders a `<canvas>` and reports a score via an `onScore(score: number)` callback prop.
+(see `references\implemeted-games.md`) when you need to check witch games are implemented.
+| Component | Game | Spec |
+|---|---|---|
+| `RocasGame.tsx` | ASTEROIDS (Rocks) | Spec 04 |
+| `CaidaGame.tsx` | CAÍDA (Tetris-like) | Spec 07 |
+| `BloqueBusterGame.tsx` | BLOQUE BUSTER (Breakout) | Spec 08 |
+| `SerpienteGame.tsx` | SERPIENTE (Snake) | Spec 09 |
+and more...
+## Implemented Specs
+- **Spec 01** — MVP visual: layout, Nav, homepage hero
+- **Spec 02** — Home y About pages
+- **Spec 03** — Contact form with email sending (`/api/contact`)
+- **Spec 04** — ROCAS / ASTEROIDS game (Canvas 2D)
+- **Spec 05** — Global leaderboard with Supabase (`hall-of-fame`)
+- **Spec 06** — Game catalog from Supabase + ASTEROIDS canvas fix
+- **Spec 07** — CAÍDA game (Tetris-like, Canvas 2D)
+- **Spec 08** — BLOQUE BUSTER game (Breakout, Canvas 2D)
+- **Spec 09** — SERPIENTE game (Snake, Canvas 2D) — *current branch*
 
 ## Skills
-Usa siempre el skill /fronted-design para hacer interfaces de usuario. 
+- Usa siempre el skill `/frontend-design` para hacer interfaces de usuario.
+- Usa `/spec` para crear una nueva especificación y `/spec-impl` para implementarla.
