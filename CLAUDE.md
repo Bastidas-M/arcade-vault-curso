@@ -80,6 +80,10 @@ and more...
 - **Spec 08** — BLOQUE BUSTER game (Breakout, Canvas 2D)
 - **Spec 09** — SERPIENTE game (Snake, Canvas 2D) — *current branch*
 
+## Agents
+- `game-planer` (`.claude/agents/game-planer.md`) — planifica y decide qué juego encaja con la plataforma. Úsalo antes de `/nuevo-juego` o `/spec` para elegir el próximo juego. Registra sus sugerencias (pendientes, hechos, descartados) en `references/templates/game-suggestion-todo.md`; es el único archivo que escribe.
+- `game-jam` (`.claude/agents/game-jam.md`) — recibe un tema y diseña 3 juegos Canvas 2D. Por cada uno crea `specs/game-jam/<game-id>/spec.md` y `specs/game-jam/<game-id>/game-design.md` (estado `Borrador`, sin número NN) para que los revises. No implementa código y solo escribe dentro de `specs/game-jam/`. Pásale la fecha en el prompt (no tiene Bash). Para llevar uno al flujo normal, promuévelo con `/nuevo-juego` o `/spec`.
+
 ## Skills
 - Usa siempre el skill `/frontend-design` para hacer interfaces de usuario.
 - Usa `/spec` para crear una nueva especificación y `/spec-impl` para implementarla.

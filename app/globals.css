@@ -518,6 +518,16 @@ a { color: inherit; text-decoration: none; }
   filter: drop-shadow(0 0 8px rgba(0,255,136,0.5));
 }
 
+.cover-cruce-neon { background: linear-gradient(180deg,#1a0030,#0a0a18); }
+.cover-cruce-neon::after {
+  content: "";
+  position: absolute; inset: 0;
+  background:
+    repeating-linear-gradient(0deg, rgba(0,245,255,0.18) 0 20px, transparent 20px 40px),
+    radial-gradient(circle at 50% 55%, var(--magenta) 0 14px, transparent 15px);
+  filter: drop-shadow(0 0 8px rgba(255,43,214,0.6));
+}
+
 .cover-serpiente { background: linear-gradient(135deg, #001a0d, #0a0a18); }
 .cover-serpiente::after {
   content: "";

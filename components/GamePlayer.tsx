@@ -12,6 +12,7 @@ const RocasGame        = dynamic(() => import('@/components/games/RocasGame'),  
 const CaidaGame        = dynamic(() => import('@/components/games/CaidaGame'),        { ssr: false });
 const BloqueBusterGame = dynamic(() => import('@/components/games/BloqueBusterGame'), { ssr: false });
 const SerpienteGame    = dynamic(() => import('@/components/games/SerpienteGame'),    { ssr: false });
+const CruceNeonGame    = dynamic(() => import('@/components/games/CruceNeonGame'),    { ssr: false });
 
 interface GamePlayerProps {
   id: string;
@@ -35,21 +36,22 @@ export default function GamePlayer({ id, navigate }: GamePlayerProps) {
   const isCaida        = id === 'caida';
   const isBloqueBuster = id === 'bloque-buster';
   const isSerpiente    = id === 'serpiente';
+  const isCruceNeon    = id === 'cruce-neon';
 
   useEffect(() => {
     fetchGame(id).then(setGame);
   }, [id]);
 
   useEffect(() => {
-    if (isRocas || isCaida || isBloqueBuster || isSerpiente || over || paused) return;
+    if (isRocas || isCaida || isBloqueBuster || isSerpiente || isCruceNeon || over || paused) return;
     const t = setInterval(() => setScore((s) => s + Math.floor(10 + Math.random() * 90)), 220);
     return () => clearInterval(t);
-  }, [isRocas, isCaida, isBloqueBuster, isSerpiente, over, paused]);
+  }, [isRocas, isCaida, isBloqueBuster, isSerpiente, isCruceNeon, over, paused]);
 
   useEffect(() => {
-    if (isRocas || isCaida || isBloqueBuster || isSerpiente) return;
+    if (isRocas || isCaida || isBloqueBuster || isSerpiente || isCruceNeon) return;
     if (score > 0 && score % 2500 < 100) setLevel((l) => l + 1);
-  }, [isRocas, isCaida, isBloqueBuster, isSerpiente, score]);
+  }, [isRocas, isCaida, isBloqueBuster, isSerpiente, isCruceNeon, score]);
 
   const restart = () => {
     setScore(0); setLives(3); setLevel(1);
@@ -131,6 +133,15 @@ export default function GamePlayer({ id, navigate }: GamePlayerProps) {
             />
           ) : isSerpiente ? (
             <SerpienteGame
+              key={restartKey}
+              paused={paused}
+              onScoreChange={setScore}
+              onLivesChange={setLives}
+              onLevelChange={setLevel}
+              onGameOver={() => setOver(true)}
+            />
+          ) : isCruceNeon ? (
+            <CruceNeonGame
               key={restartKey}
               paused={paused}
               onScoreChange={setScore}
