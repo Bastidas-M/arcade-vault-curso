@@ -83,6 +83,7 @@ and more...
 ## Agents
 - `game-planer` (`.claude/agents/game-planer.md`) — planifica y decide qué juego encaja con la plataforma. Úsalo antes de `/nuevo-juego` o `/spec` para elegir el próximo juego. Registra sus sugerencias (pendientes, hechos, descartados) en `references/templates/game-suggestion-todo.md`; es el único archivo que escribe.
 - `game-jam` (`.claude/agents/game-jam.md`) — recibe un tema y diseña 3 juegos Canvas 2D. Por cada uno crea `specs/game-jam/<game-id>/spec.md` y `specs/game-jam/<game-id>/game-design.md` (estado `Borrador`, sin número NN) para que los revises. No implementa código y solo escribe dentro de `specs/game-jam/`. Pásale la fecha en el prompt (no tiene Bash). Para llevar uno al flujo normal, promuévelo con `/nuevo-juego` o `/spec`.
+- `skin-designer` (`.claude/agents/skin-designer.md`) — aplica skins (`clasico` default, `neon`, `retro`) a **un juego por invocación**, solo si está listado en `references/templates/game-with-themes.md` (Pendientes → Hechos, ese archivo es el registro). No toca la jugabilidad. Sin Bash: no corre lint/build. Pásale el id y la fecha en el prompt.
 
 ## Skills
 - Usa siempre el skill `/frontend-design` para hacer interfaces de usuario.

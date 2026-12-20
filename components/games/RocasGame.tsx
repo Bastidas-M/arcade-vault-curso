@@ -2,7 +2,37 @@
 
 import { useEffect, useRef } from 'react';
 
+export type SkinId = 'clasico' | 'neon' | 'retro';
+
+interface Palette {
+  bg: string;
+  ship: string;
+  thrust: string;
+  rock: string;
+  ufo: string;
+  bullet: string;
+  ufoBullet: string;
+  glow: number;
+  pixelated: boolean;
+}
+
+export const SKINS: Record<SkinId, Palette> = {
+  clasico: {
+    bg: '#000', ship: '#fff', thrust: '#ff0', rock: '#aaa',
+    ufo: '#0ff', bullet: '#ff0', ufoBullet: '#f0f', glow: 0, pixelated: false,
+  },
+  neon: {
+    bg: '#0a0a18', ship: '#00f5ff', thrust: '#f5ff00', rock: '#00ff88',
+    ufo: '#ff2bd6', bullet: '#f5ff00', ufoBullet: '#ff2bd6', glow: 12, pixelated: false,
+  },
+  retro: {
+    bg: '#0f380f', ship: '#9bbc0f', thrust: '#8bac0f', rock: '#8bac0f',
+    ufo: '#9bbc0f', bullet: '#9bbc0f', ufoBullet: '#8bac0f', glow: 0, pixelated: true,
+  },
+};
+
 interface RocasGameProps {
+  skin?: SkinId;
   paused: boolean;
   onScoreChange: (n: number) => void;
   onLivesChange: (n: number) => void;
@@ -96,6 +126,7 @@ function dist(a: Vec2, b: Vec2) {
 }
 
 export default function RocasGame({
+  skin = 'clasico',
   paused,
   onScoreChange,
   onLivesChange,
@@ -118,6 +149,7 @@ export default function RocasGame({
     shootCooldown: 0,
   });
   const pausedRef = useRef(paused);
+  const skinRef = useRef<SkinId>(skin);
   const rafRef = useRef<number>(0);
   const callbacksRef = useRef({ onScoreChange, onLivesChange, onLevelChange, onGameOver });
 
@@ -128,6 +160,10 @@ export default function RocasGame({
   useEffect(() => {
     pausedRef.current = paused;
   }, [paused]);
+
+  useEffect(() => {
+    skinRef.current = skin;
+  }, [skin]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -394,10 +430,15 @@ export default function RocasGame({
     function draw() {
       const w = canvas!.width;
       const h = canvas!.height;
-      ctx.fillStyle = '#000';
+      const pal = SKINS[skinRef.current] ?? SKINS.clasico;
+      ctx.imageSmoothingEnabled = !pal.pixelated;
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = pal.bg;
       ctx.fillRect(0, 0, w, h);
 
       if (s.over) return;
+
+      ctx.shadowBlur = pal.glow;
 
       const ship = s.ship!;
 
@@ -406,8 +447,9 @@ export default function RocasGame({
         ctx.save();
         ctx.translate(ship.pos.x, ship.pos.y);
         ctx.rotate(ship.angle);
-        ctx.strokeStyle = '#fff';
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = pal.ship;
+        ctx.shadowColor = pal.ship;
+        ctx.lineWidth = pal.pixelated ? 2 : 1.5;
         ctx.beginPath();
         ctx.moveTo(SHIP_RADIUS, 0);
         ctx.lineTo(-SHIP_RADIUS * 0.7, -SHIP_RADIUS * 0.6);
@@ -416,7 +458,8 @@ export default function RocasGame({
         ctx.closePath();
         ctx.stroke();
         if (ship.thrusting) {
-          ctx.strokeStyle = '#ff0';
+          ctx.strokeStyle = pal.thrust;
+          ctx.shadowColor = pal.thrust;
           ctx.beginPath();
           ctx.moveTo(-SHIP_RADIUS * 0.4, -4);
           ctx.lineTo(-SHIP_RADIUS * 0.9 - Math.random() * 6, 0);
@@ -431,8 +474,9 @@ export default function RocasGame({
         ctx.save();
         ctx.translate(rock.pos.x, rock.pos.y);
         ctx.rotate(rock.angle);
-        ctx.strokeStyle = '#aaa';
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = pal.rock;
+        ctx.shadowColor = pal.rock;
+        ctx.lineWidth = pal.pixelated ? 2 : 1.5;
         ctx.beginPath();
         rock.verts.forEach((v, i) => {
           if (i === 0) ctx.moveTo(v.x, v.y);
@@ -448,8 +492,9 @@ export default function RocasGame({
         const u = s.ufo;
         ctx.save();
         ctx.translate(u.pos.x, u.pos.y);
-        ctx.strokeStyle = '#0ff';
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = pal.ufo;
+        ctx.shadowColor = pal.ufo;
+        ctx.lineWidth = pal.pixelated ? 2 : 1.5;
         ctx.beginPath();
         ctx.ellipse(0, 2, 20, 10, 0, 0, Math.PI * 2);
         ctx.stroke();
@@ -461,15 +506,18 @@ export default function RocasGame({
 
       // Draw player bullets
       s.bullets.forEach(b => {
-        ctx.fillStyle = '#ff0';
+        ctx.fillStyle = pal.bullet;
+        ctx.shadowColor = pal.bullet;
         ctx.fillRect(b.pos.x - 2, b.pos.y - 2, 4, 4);
       });
 
       // Draw UFO bullets
       s.ufoBullets.forEach(b => {
-        ctx.fillStyle = '#f0f';
+        ctx.fillStyle = pal.ufoBullet;
+        ctx.shadowColor = pal.ufoBullet;
         ctx.fillRect(b.pos.x - 2, b.pos.y - 2, 4, 4);
       });
+      ctx.shadowBlur = 0;
     }
 
     const onKeyDown = (e: KeyboardEvent) => {

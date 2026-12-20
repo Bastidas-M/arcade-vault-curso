@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase';
 import { useUser } from '@/context/UserContext';
 import type { GameRow } from '@/lib/games';
 import type { Route } from '@/lib/types';
+import type { SkinId } from '@/components/games/RocasGame';
 
 const RocasGame        = dynamic(() => import('@/components/games/RocasGame'),        { ssr: false });
 const CaidaGame        = dynamic(() => import('@/components/games/CaidaGame'),        { ssr: false });
@@ -31,6 +32,7 @@ export default function GamePlayer({ id, navigate }: GamePlayerProps) {
   const [name, setName] = useState(user ? user.name : 'INVITADO');
   const [saved, setSaved] = useState(false);
   const [restartKey, setRestartKey] = useState(0);
+  const [skin, setSkin] = useState<SkinId>('clasico');
 
   const isRocas        = id === 'rocas';
   const isCaida        = id === 'caida';
@@ -92,6 +94,15 @@ export default function GamePlayer({ id, navigate }: GamePlayerProps) {
           </div>
         </div>
         <div className="hud-actions">
+          {isRocas && (['clasico', 'neon', 'retro'] as SkinId[]).map((sk) => (
+            <button
+              key={sk}
+              className={`btn ${skin === sk ? 'yellow' : 'ghost'}`}
+              onClick={() => setSkin(sk)}
+            >
+              {sk.toUpperCase()}
+            </button>
+          ))}
           <button className="btn yellow" onClick={() => setPaused((p) => !p)}>
             {paused ? 'REANUDAR' : 'PAUSA'}
           </button>
@@ -107,6 +118,7 @@ export default function GamePlayer({ id, navigate }: GamePlayerProps) {
           {isRocas ? (
             <RocasGame
               key={restartKey}
+              skin={skin}
               paused={paused}
               onScoreChange={setScore}
               onLivesChange={setLives}
