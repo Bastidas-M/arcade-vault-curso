@@ -7,7 +7,7 @@ import { supabase } from '@/lib/supabase';
 import { useUser } from '@/context/UserContext';
 import type { GameRow } from '@/lib/games';
 import type { Route } from '@/lib/types';
-import type { SkinId } from '@/components/games/RocasGame';
+import { SKIN_OPTIONS, SKINNABLE_GAMES, type SkinId } from '@/lib/skins';
 
 const RocasGame        = dynamic(() => import('@/components/games/RocasGame'),        { ssr: false });
 const CaidaGame        = dynamic(() => import('@/components/games/CaidaGame'),        { ssr: false });
@@ -39,6 +39,7 @@ export default function GamePlayer({ id, navigate }: GamePlayerProps) {
   const isBloqueBuster = id === 'bloque-buster';
   const isSerpiente    = id === 'serpiente';
   const isCruceNeon    = id === 'cruce-neon';
+  const hasSkins       = SKINNABLE_GAMES.includes(id);
 
   useEffect(() => {
     fetchGame(id).then(setGame);
@@ -94,15 +95,18 @@ export default function GamePlayer({ id, navigate }: GamePlayerProps) {
           </div>
         </div>
         <div className="hud-actions">
-          {isRocas && (['clasico', 'neon', 'retro'] as SkinId[]).map((sk) => (
-            <button
-              key={sk}
-              className={`btn ${skin === sk ? 'yellow' : 'ghost'}`}
-              onClick={() => setSkin(sk)}
+          {hasSkins && (
+            <select
+              className="skin-select"
+              aria-label="Tema"
+              value={skin}
+              onChange={(e) => setSkin(e.target.value as SkinId)}
             >
-              {sk.toUpperCase()}
-            </button>
-          ))}
+              {SKIN_OPTIONS.map((o) => (
+                <option key={o.id} value={o.id}>TEMA: {o.label}</option>
+              ))}
+            </select>
+          )}
           <button className="btn yellow" onClick={() => setPaused((p) => !p)}>
             {paused ? 'REANUDAR' : 'PAUSA'}
           </button>
@@ -128,6 +132,7 @@ export default function GamePlayer({ id, navigate }: GamePlayerProps) {
           ) : isCaida ? (
             <CaidaGame
               key={restartKey}
+              skin={skin}
               paused={paused}
               onScoreChange={setScore}
               onLivesChange={setLives}
@@ -146,6 +151,7 @@ export default function GamePlayer({ id, navigate }: GamePlayerProps) {
           ) : isSerpiente ? (
             <SerpienteGame
               key={restartKey}
+              skin={skin}
               paused={paused}
               onScoreChange={setScore}
               onLivesChange={setLives}
