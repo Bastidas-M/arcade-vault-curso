@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
+import { createStatEmitter } from '@/lib/statEmitter';
 import { useResponsiveCanvas } from '@/hooks/useResponsiveCanvas';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -77,7 +78,7 @@ function brickRect(r: number, c: number) {
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
-export default function BloqueBusterGame({
+function BloqueBusterGame({
   paused, onScoreChange, onLivesChange, onLevelChange, onGameOver,
 }: GameProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -106,6 +107,7 @@ export default function BloqueBusterGame({
   }, [scale, cssW, cssH]);
 
   useEffect(() => {
+    const emit = createStatEmitter(() => cbRef.current);
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d')!;
@@ -175,7 +177,7 @@ export default function BloqueBusterGame({
       // Ball falls off bottom
       if (ballY - BALL_R > H) {
         lives--;
-        cbRef.current.onLivesChange(lives);
+        emit.lives(lives);
         if (lives <= 0) {
           over = true;
           cbRef.current.onGameOver();
@@ -199,7 +201,7 @@ export default function BloqueBusterGame({
             bricks[r][c].alive = false;
             collided = true;
             score += 10;
-            cbRef.current.onScoreChange(score);
+            emit.score(score);
             // Bounce off the shallowest-overlap side and push ball clear
             const minO = Math.min(oL, oR, oT, oB);
             if (minO === oL)      { ballVx = -Math.abs(ballVx); ballX = bx - BALL_R; }
@@ -215,13 +217,13 @@ export default function BloqueBusterGame({
         const remaining = bricks.flat().filter(b => b.alive).length;
         if (remaining === 0) {
           score += 500;
-          cbRef.current.onScoreChange(score);
+          emit.score(score);
           level++;
           if (level > LEVELS.length) {
             over = true;
             cbRef.current.onGameOver();
           } else {
-            cbRef.current.onLevelChange(level);
+            emit.level(level);
             bricks = makeBricks(level);
             resetBall();
           }
@@ -305,9 +307,9 @@ export default function BloqueBusterGame({
     }
 
     // Initial HUD sync + first ball spawn
-    cbRef.current.onScoreChange(0);
-    cbRef.current.onLivesChange(3);
-    cbRef.current.onLevelChange(1);
+    emit.score(0);
+    emit.lives(3);
+    emit.level(1);
     spawnBall();
 
     window.addEventListener('keydown', handleKeyDown);
@@ -343,3 +345,5 @@ export default function BloqueBusterGame({
     </div>
   );
 }
+
+export default memo(BloqueBusterGame);

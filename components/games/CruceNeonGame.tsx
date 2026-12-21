@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
+import { drawGlowRect, drawGlowStrokeRect } from "@/lib/canvasGlow";
+import { createStatEmitter } from "@/lib/statEmitter";
 import { useResponsiveCanvas } from "@/hooks/useResponsiveCanvas";
 
 interface GameProps {
@@ -169,7 +171,7 @@ function sinkAlpha(l: Lane, o: LaneObj, clock: number): number {
   return 0.15;
 }
 
-export default function CruceNeonGame({
+function CruceNeonGame({
   paused,
   onScoreChange,
   onLivesChange,
@@ -205,23 +207,24 @@ export default function CruceNeonGame({
   }, [paused]);
 
   useEffect(() => {
+    const emit = createStatEmitter(() => callbacksRef.current);
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d")!;
     const s = stateRef.current;
     s.lastTime = 0;
 
-    callbacksRef.current.onLivesChange(s.lives);
-    callbacksRef.current.onScoreChange(s.score);
-    callbacksRef.current.onLevelChange(s.level);
+    emit.lives(s.lives);
+    emit.score(s.score);
+    emit.level(s.level);
 
     const addScore = (n: number) => {
       s.score += n;
-      callbacksRef.current.onScoreChange(s.score);
+      emit.score(s.score);
       if (!s.extraLifeGiven && s.score >= EXTRA_LIFE_AT) {
         s.extraLifeGiven = true;
         s.lives++;
-        callbacksRef.current.onLivesChange(s.lives);
+        emit.lives(s.lives);
       }
     };
 
@@ -236,7 +239,7 @@ export default function CruceNeonGame({
       s.phase = "dying";
       s.phaseT = DEATH_MS;
       s.lives--;
-      callbacksRef.current.onLivesChange(s.lives);
+      emit.lives(s.lives);
       const cx = s.frog.x + CELL / 2;
       const cy = s.frog.row * CELL + CELL / 2;
       for (let i = 0; i < 16; i++) {
@@ -274,7 +277,7 @@ export default function CruceNeonGame({
         s.phase = "levelClear";
         s.phaseT = LEVEL_BANNER_MS;
         s.level++;
-        callbacksRef.current.onLevelChange(s.level);
+        emit.level(s.level);
         s.timeMax = timeMaxFor(s.level);
         s.lanes = buildLanes(s.level);
         s.chip = null;
@@ -480,26 +483,11 @@ export default function CruceNeonGame({
         const x = c * CELL;
         ctx.fillStyle = "#000";
         ctx.fillRect(x, 2, CELL, CELL - 2);
-        ctx.save();
-        ctx.shadowColor = "#00f5ff";
-        ctx.shadowBlur = 10;
-        ctx.strokeStyle = "#00f5ff";
-        ctx.strokeRect(x + 1.5, 3.5, CELL - 3, CELL - 5);
-        ctx.restore();
+        drawGlowStrokeRect(ctx, "#00f5ff", x + 1.5, 3.5, CELL - 3, CELL - 5, 10);
         if (s.bases[i]) {
-          ctx.save();
-          ctx.shadowColor = "#00ff88";
-          ctx.shadowBlur = 10;
-          ctx.fillStyle = "#00ff88";
-          ctx.fillRect(x + 8, 10, CELL - 16, CELL - 16);
-          ctx.restore();
+          drawGlowRect(ctx, "#00ff88", x + 8, 10, CELL - 16, CELL - 16, 10);
         } else if (s.chip && s.chip.base === i) {
-          ctx.save();
-          ctx.shadowColor = "#f5ff00";
-          ctx.shadowBlur = 12;
-          ctx.fillStyle = "#f5ff00";
-          ctx.fillRect(x + 10, 10, CELL - 20, CELL - 18);
-          ctx.restore();
+          drawGlowRect(ctx, "#f5ff00", x + 10, 10, CELL - 20, CELL - 18, 12);
         }
       });
 
@@ -537,10 +525,7 @@ export default function CruceNeonGame({
       if (s.phase === "playing") {
         const lift = f.hopT > 0 ? Math.sin((f.hopT / HOP_MS) * Math.PI) * 4 : 0;
         ctx.save();
-        ctx.shadowColor = "#ff2bd6";
-        ctx.shadowBlur = 14;
-        ctx.fillStyle = "#ff2bd6";
-        ctx.fillRect(f.x + 6, f.row * CELL + 6 - lift, CELL - 12, CELL - 12);
+        drawGlowRect(ctx, "#ff2bd6", f.x + 6, f.row * CELL + 6 - lift, CELL - 12, CELL - 12, 14);
         ctx.fillStyle = "#fff";
         ctx.fillRect(f.x + 9, f.row * CELL + 9 - lift, 4, 4);
         ctx.fillRect(f.x + CELL - 13, f.row * CELL + 9 - lift, 4, 4);
@@ -626,3 +611,5 @@ export default function CruceNeonGame({
     </div>
   );
 }
+
+export default memo(CruceNeonGame);

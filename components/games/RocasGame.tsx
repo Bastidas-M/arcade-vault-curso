@@ -1,6 +1,8 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
+import { drawGlowRect } from '@/lib/canvasGlow';
+import { createStatEmitter } from '@/lib/statEmitter';
 import { useResponsiveCanvas } from '@/hooks/useResponsiveCanvas';
 
 export type SkinId = 'clasico' | 'neon' | 'retro';
@@ -130,7 +132,7 @@ function dist(a: Vec2, b: Vec2) {
 const W = 480;
 const H = 640;
 
-export default function RocasGame({
+function RocasGame({
   skin = 'clasico',
   paused,
   onScoreChange,
@@ -182,6 +184,7 @@ export default function RocasGame({
   }, [scale, cssW, cssH]);
 
   useEffect(() => {
+    const emit = createStatEmitter(() => callbacksRef.current);
     const canvas = canvasRef.current;
     if (!canvas) return;
 
@@ -224,9 +227,9 @@ export default function RocasGame({
       s.over = false;
       s.shootCooldown = 0;
       spawnRocks(1);
-      callbacksRef.current.onScoreChange(0);
-      callbacksRef.current.onLivesChange(3);
-      callbacksRef.current.onLevelChange(1);
+      emit.score(0);
+      emit.lives(3);
+      emit.level(1);
     }
 
     function loop() {
@@ -322,7 +325,7 @@ export default function RocasGame({
         ship.vel = { x: 0, y: 0 };
         ship.invincible = 180;
         spawnRocks(newLevel);
-        callbacksRef.current.onLevelChange(newLevel);
+        emit.level(newLevel);
       }
     }
 
@@ -368,7 +371,7 @@ export default function RocasGame({
             hitBullets.add(bi);
             const idx = ROCK_RADII.indexOf(rock.radius as typeof ROCK_RADII[number]);
             s.score += ROCK_SCORE[idx] ?? 100;
-            callbacksRef.current.onScoreChange(s.score);
+            emit.score(s.score);
             if (rock.radius > 12) {
               const nextR = rock.radius === 48 ? 24 : 12;
               for (let k = 0; k < 2; k++) {
@@ -388,7 +391,7 @@ export default function RocasGame({
           if (dist(s.bullets[bi].pos, s.ufo!.pos) < BULLET_RADIUS + 20) {
             s.bullets.splice(bi, 1);
             s.score += UFO_SCORE;
-            callbacksRef.current.onScoreChange(s.score);
+            emit.score(s.score);
             s.ufo = null;
             s.ufoTimer = UFO_INTERVAL;
             break;
@@ -424,7 +427,7 @@ export default function RocasGame({
       const w = W;
       const h = H;
       s.lives--;
-      callbacksRef.current.onLivesChange(s.lives);
+      emit.lives(s.lives);
       if (s.lives <= 0) {
         s.over = true;
         callbacksRef.current.onGameOver();
@@ -517,16 +520,12 @@ export default function RocasGame({
 
       // Draw player bullets
       s.bullets.forEach(b => {
-        ctx.fillStyle = pal.bullet;
-        ctx.shadowColor = pal.bullet;
-        ctx.fillRect(b.pos.x - 2, b.pos.y - 2, 4, 4);
+        drawGlowRect(ctx, pal.bullet, b.pos.x - 2, b.pos.y - 2, 4, 4, pal.glow);
       });
 
       // Draw UFO bullets
       s.ufoBullets.forEach(b => {
-        ctx.fillStyle = pal.ufoBullet;
-        ctx.shadowColor = pal.ufoBullet;
-        ctx.fillRect(b.pos.x - 2, b.pos.y - 2, 4, 4);
+        drawGlowRect(ctx, pal.ufoBullet, b.pos.x - 2, b.pos.y - 2, 4, 4, pal.glow);
       });
       ctx.shadowBlur = 0;
     }
@@ -571,3 +570,5 @@ export default function RocasGame({
     </div>
   );
 }
+
+export default memo(RocasGame);

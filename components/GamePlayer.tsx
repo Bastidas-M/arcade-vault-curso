@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import dynamic from "next/dynamic";
 import { fetchGame } from "@/lib/games";
 import { supabase } from "@/lib/supabase";
@@ -9,6 +9,8 @@ import type { GameRow } from "@/lib/games";
 import type { Route } from "@/lib/types";
 import { SKIN_OPTIONS, SKINNABLE_GAMES, type SkinId } from "@/lib/skins";
 import TouchControls from "@/components/TouchControls";
+import GameHud from "@/components/GameHud";
+import { createGameStatsStore, type GameStatsStore } from "@/lib/gameStats";
 
 const RocasGame = dynamic(() => import("@/components/games/RocasGame"), { ssr: false });
 const CaidaGame = dynamic(() => import("@/components/games/CaidaGame"), { ssr: false });
@@ -24,13 +26,42 @@ interface GamePlayerProps {
   navigate: (r: Route) => void;
 }
 
+/** Arena de relleno para ids sin juego implementado: genera puntuación y nivel falsos. */
+function PlaceholderArena({
+  store,
+  paused,
+  over,
+}: {
+  store: GameStatsStore;
+  paused: boolean;
+  over: boolean;
+}) {
+  useEffect(() => {
+    if (over || paused) return;
+    const t = setInterval(() => {
+      const score = store.get().score + Math.floor(10 + Math.random() * 90);
+      const level = store.get().level;
+      store.set({ score, level: score % 2500 < 100 ? level + 1 : level });
+    }, 220);
+    return () => clearInterval(t);
+  }, [store, over, paused]);
+
+  return (
+    <div className="game-arena">
+      <div className="grid-floor" />
+      <div className="enemy e1" />
+      <div className="enemy e2" />
+      <div className="enemy e3" />
+      <div className="player-ship" />
+    </div>
+  );
+}
+
 export default function GamePlayer({ id, navigate }: GamePlayerProps) {
   const { user } = useUser();
   const [game, setGame] = useState<GameRow | null>(null);
+  const [store] = useState(createGameStatsStore);
 
-  const [score, setScore] = useState(0);
-  const [lives, setLives] = useState(3);
-  const [level, setLevel] = useState(1);
   const [paused, setPaused] = useState(false);
   const [over, setOver] = useState(false);
   const [name, setName] = useState(user ? user.name : "INVITADO");
@@ -50,31 +81,14 @@ export default function GamePlayer({ id, navigate }: GamePlayerProps) {
     fetchGame(id).then(setGame);
   }, [id]);
 
-  useEffect(() => {
-    if (
-      isRocas ||
-      isCaida ||
-      isBloqueBuster ||
-      isSerpiente ||
-      isCruceNeon ||
-      isFrogger ||
-      over ||
-      paused
-    )
-      return;
-    const t = setInterval(() => setScore((s) => s + Math.floor(10 + Math.random() * 90)), 220);
-    return () => clearInterval(t);
-  }, [isRocas, isCaida, isBloqueBuster, isSerpiente, isCruceNeon, isFrogger, over, paused]);
-
-  useEffect(() => {
-    if (isRocas || isCaida || isBloqueBuster || isSerpiente || isCruceNeon || isFrogger) return;
-    if (score > 0 && score % 2500 < 100) setLevel((l) => l + 1);
-  }, [isRocas, isCaida, isBloqueBuster, isSerpiente, isCruceNeon, isFrogger, score]);
+  // Callbacks con identidad estable: los juegos no se re-renderizan al cambiar el marcador.
+  const handleScore = useCallback((score: number) => store.set({ score }), [store]);
+  const handleLives = useCallback((lives: number) => store.set({ lives }), [store]);
+  const handleLevel = useCallback((level: number) => store.set({ level }), [store]);
+  const handleGameOver = useCallback(() => setOver(true), []);
 
   const restart = () => {
-    setScore(0);
-    setLives(3);
-    setLevel(1);
+    store.reset();
     setPaused(false);
     setOver(false);
     setSaved(false);
@@ -85,7 +99,7 @@ export default function GamePlayer({ id, navigate }: GamePlayerProps) {
     await supabase.from("scores").insert({
       game_id: id,
       player_name: name,
-      score,
+      score: store.get().score,
     });
     setSaved(true);
   };
@@ -95,26 +109,7 @@ export default function GamePlayer({ id, navigate }: GamePlayerProps) {
   return (
     <div className="av-player fade-in">
       <div className="player-hud">
-        <div className="hud-stats">
-          <div className="hud-stat">
-            <div className="l">Jugador</div>
-            <div className="v" style={{ color: "var(--ink)" }}>
-              {name}
-            </div>
-          </div>
-          <div className="hud-stat">
-            <div className="l">Puntuación</div>
-            <div className="v">{score.toLocaleString("es-ES")}</div>
-          </div>
-          <div className="hud-stat lives">
-            <div className="l">Vidas</div>
-            <div className="v">{"♥ ".repeat(lives).trim() || "—"}</div>
-          </div>
-          <div className="hud-stat level">
-            <div className="l">Nivel</div>
-            <div className="v">{String(level).padStart(2, "0")}</div>
-          </div>
-        </div>
+        <GameHud store={store} name={name} />
         <div className="hud-actions">
           {hasSkins && (
             <select
@@ -149,67 +144,61 @@ export default function GamePlayer({ id, navigate }: GamePlayerProps) {
               key={restartKey}
               skin={skin}
               paused={paused}
-              onScoreChange={setScore}
-              onLivesChange={setLives}
-              onLevelChange={setLevel}
-              onGameOver={() => setOver(true)}
+              onScoreChange={handleScore}
+              onLivesChange={handleLives}
+              onLevelChange={handleLevel}
+              onGameOver={handleGameOver}
             />
           ) : isCaida ? (
             <CaidaGame
               key={restartKey}
               skin={skin}
               paused={paused}
-              onScoreChange={setScore}
-              onLivesChange={setLives}
-              onLevelChange={setLevel}
-              onGameOver={() => setOver(true)}
+              onScoreChange={handleScore}
+              onLivesChange={handleLives}
+              onLevelChange={handleLevel}
+              onGameOver={handleGameOver}
             />
           ) : isBloqueBuster ? (
             <BloqueBusterGame
               key={restartKey}
               paused={paused}
-              onScoreChange={setScore}
-              onLivesChange={setLives}
-              onLevelChange={setLevel}
-              onGameOver={() => setOver(true)}
+              onScoreChange={handleScore}
+              onLivesChange={handleLives}
+              onLevelChange={handleLevel}
+              onGameOver={handleGameOver}
             />
           ) : isSerpiente ? (
             <SerpienteGame
               key={restartKey}
               skin={skin}
               paused={paused}
-              onScoreChange={setScore}
-              onLivesChange={setLives}
-              onLevelChange={setLevel}
-              onGameOver={() => setOver(true)}
+              onScoreChange={handleScore}
+              onLivesChange={handleLives}
+              onLevelChange={handleLevel}
+              onGameOver={handleGameOver}
             />
           ) : isCruceNeon ? (
             <CruceNeonGame
               key={restartKey}
               paused={paused}
-              onScoreChange={setScore}
-              onLivesChange={setLives}
-              onLevelChange={setLevel}
-              onGameOver={() => setOver(true)}
+              onScoreChange={handleScore}
+              onLivesChange={handleLives}
+              onLevelChange={handleLevel}
+              onGameOver={handleGameOver}
             />
           ) : isFrogger ? (
             <FroggerGame
               key={restartKey}
               skin={skin}
               paused={paused}
-              onScoreChange={setScore}
-              onLivesChange={setLives}
-              onLevelChange={setLevel}
-              onGameOver={() => setOver(true)}
+              onScoreChange={handleScore}
+              onLivesChange={handleLives}
+              onLevelChange={handleLevel}
+              onGameOver={handleGameOver}
             />
           ) : (
-            <div className="game-arena">
-              <div className="grid-floor" />
-              <div className="enemy e1" />
-              <div className="enemy e2" />
-              <div className="enemy e3" />
-              <div className="player-ship" />
-            </div>
+            <PlaceholderArena store={store} paused={paused} over={over} />
           )}
           {paused && (
             <div className="crt-content" style={{ background: "rgba(0,0,0,0.6)", zIndex: 5 }}>
@@ -246,7 +235,7 @@ export default function GamePlayer({ id, navigate }: GamePlayerProps) {
           <div className="modal">
             <h2>FIN DEL JUEGO</h2>
             <div className="final-label">PUNTUACIÓN FINAL</div>
-            <div className="final">{score.toLocaleString("es-ES")}</div>
+            <div className="final">{store.get().score.toLocaleString("es-ES")}</div>
             {!saved ? (
               <div className="input-row">
                 <input
