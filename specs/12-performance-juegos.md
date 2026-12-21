@@ -1,6 +1,6 @@
 # SPEC 12 — Rendimiento de los juegos en móvil (medir y optimizar)
 
-> **Estado:** Aprobado
+> **Estado:** Impleemetado
 > **Depende de:** SPEC 10 (`hooks/useResponsiveCanvas.ts`, canvas escalado), SPEC 11 (`TouchControls`), `specs/game-jam/frogger/01-frogger-core.md` (Frogger, sin número propio).
 > **Fecha:** 2026-12-20
 > **Objetivo:** Medir con un script repetible el tiempo de frame de los 6 juegos en un móvil emulado con CPU lenta y optimizar solo los juegos y skins cuyo p95 supere los 20 ms, sin cambiar reglas ni apariencia.

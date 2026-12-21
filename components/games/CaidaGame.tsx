@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
+import { drawGlowRect, drawGlowStrokeRect } from "@/lib/canvasGlow";
+import { createStatEmitter } from "@/lib/statEmitter";
 import type { SkinId } from "@/lib/skins";
 import { useResponsiveCanvas } from "@/hooks/useResponsiveCanvas";
 
@@ -442,11 +444,7 @@ function drawBlock(
   alpha = 1
 ) {
   ctx.globalAlpha = alpha;
-  ctx.fillStyle = color;
-  ctx.shadowColor = color;
-  ctx.shadowBlur = pal.glow;
-  ctx.fillRect(col * CELL + 1, row * CELL + 1, CELL - 2, CELL - 2);
-  ctx.shadowBlur = 0;
+  drawGlowRect(ctx, color, col * CELL + 1, row * CELL + 1, CELL - 2, CELL - 2, pal.glow);
   // subtle top-edge highlight
   if (pal.highlight) {
     ctx.fillStyle = pal.highlight;
@@ -457,7 +455,7 @@ function drawBlock(
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
-export default function CaidaGame({
+function CaidaGame({
   paused,
   onScoreChange,
   onLivesChange,
@@ -497,6 +495,7 @@ export default function CaidaGame({
   }, [scale, cssW, cssH]);
 
   useEffect(() => {
+    const emit = createStatEmitter(() => cbRef.current);
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d")!;
@@ -516,7 +515,7 @@ export default function CaidaGame({
 
     function loseLife() {
       lives--;
-      cbRef.current.onLivesChange(lives);
+      emit.lives(lives);
       if (lives <= 0) {
         over = true;
         cbRef.current.onGameOver();
@@ -553,8 +552,8 @@ export default function CaidaGame({
         score += LINE_SCORE[cleared] * (level + 1);
         lines += cleared;
         level = Math.floor(lines / 10);
-        cbRef.current.onScoreChange(score);
-        cbRef.current.onLevelChange(level);
+        emit.score(score);
+        emit.level(level);
       }
 
       // Spawn next piece
@@ -587,7 +586,7 @@ export default function CaidaGame({
       } else if (e.key === " ") {
         const gy = ghostY(current, board);
         score += (gy - current.y) * 2;
-        cbRef.current.onScoreChange(score);
+        emit.score(score);
         current = { ...current, y: gy };
         lockPiece();
         acc = 0;
@@ -646,12 +645,7 @@ export default function CaidaGame({
       }
 
       // Board border
-      ctx.strokeStyle = pal.border;
-      ctx.lineWidth = 2;
-      ctx.shadowColor = pal.border;
-      ctx.shadowBlur = pal.glow;
-      ctx.strokeRect(1, 1, COLS * CELL - 2, ROWS * CELL - 2);
-      ctx.shadowBlur = 0;
+      drawGlowStrokeRect(ctx, pal.border, 1, 1, COLS * CELL - 2, ROWS * CELL - 2, pal.glow, 2);
 
       // ── Side panel ──
       const px = COLS * CELL;
@@ -675,11 +669,7 @@ export default function CaidaGame({
       for (let r = 0; r < 4; r++)
         for (let c = 0; c < 4; c++)
           if (nm[r][c]) {
-            ctx.fillStyle = pal.pieces[next];
-            ctx.shadowColor = pal.pieces[next];
-            ctx.shadowBlur = pal.glow;
-            ctx.fillRect(offX + c * ps + 1, offY + r * ps + 1, ps - 2, ps - 2);
-            ctx.shadowBlur = 0;
+            drawGlowRect(ctx, pal.pieces[next], offX + c * ps + 1, offY + r * ps + 1, ps - 2, ps - 2, pal.glow);
             if (pal.highlight) {
               ctx.fillStyle = pal.highlight;
               ctx.fillRect(offX + c * ps + 2, offY + r * ps + 2, ps - 4, 3);
@@ -747,9 +737,9 @@ export default function CaidaGame({
     }
 
     // Initial HUD sync
-    cbRef.current.onScoreChange(0);
-    cbRef.current.onLivesChange(3);
-    cbRef.current.onLevelChange(0);
+    emit.score(0);
+    emit.lives(3);
+    emit.level(0);
 
     window.addEventListener("keydown", handleKey);
     rafId = requestAnimationFrame(loop);
@@ -782,3 +772,5 @@ export default function CaidaGame({
     </div>
   );
 }
+
+export default memo(CaidaGame);

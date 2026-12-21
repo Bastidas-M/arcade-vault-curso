@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
+import { drawGlowCircle, drawGlowRect } from "@/lib/canvasGlow";
+import { createStatEmitter } from "@/lib/statEmitter";
 import type { SkinId } from "@/lib/skins";
 import { useResponsiveCanvas } from "@/hooks/useResponsiveCanvas";
 
@@ -124,7 +126,7 @@ function opposite(d: Direction): Direction {
   return "LEFT";
 }
 
-export default function SerpienteGame({
+function SerpienteGame({
   skin = "clasico",
   paused,
   onScoreChange,
@@ -166,6 +168,7 @@ export default function SerpienteGame({
   }, [skin]);
 
   useEffect(() => {
+    const emit = createStatEmitter(() => callbacksRef.current);
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d")!;
@@ -196,36 +199,20 @@ export default function SerpienteGame({
       }
 
       // body
-      ctx.fillStyle = p.body;
-      ctx.shadowColor = p.body;
-      ctx.shadowBlur = p.glow;
       for (let i = 1; i < s.snake.length; i++) {
-        ctx.fillRect(s.snake[i].x * CELL + 1, s.snake[i].y * CELL + 1, CELL - 2, CELL - 2);
+        drawGlowRect(ctx, p.body, s.snake[i].x * CELL + 1, s.snake[i].y * CELL + 1, CELL - 2, CELL - 2, p.glow);
       }
 
       // head
-      ctx.fillStyle = p.head;
-      ctx.shadowColor = p.head;
       const head = s.snake[0];
-      ctx.fillRect(head.x * CELL + 1, head.y * CELL + 1, CELL - 2, CELL - 2);
+      drawGlowRect(ctx, p.head, head.x * CELL + 1, head.y * CELL + 1, CELL - 2, CELL - 2, p.glow);
 
       // food (circle, or block in retro)
-      ctx.fillStyle = p.food;
-      ctx.shadowColor = p.food;
       if (p.roundFood) {
-        ctx.beginPath();
-        ctx.arc(
-          s.food.x * CELL + CELL / 2,
-          s.food.y * CELL + CELL / 2,
-          CELL / 2 - 2,
-          0,
-          Math.PI * 2
-        );
-        ctx.fill();
+        drawGlowCircle(ctx, p.food, s.food.x * CELL + CELL / 2, s.food.y * CELL + CELL / 2, CELL / 2 - 2, p.glow);
       } else {
-        ctx.fillRect(s.food.x * CELL + 4, s.food.y * CELL + 4, CELL - 8, CELL - 8);
+        drawGlowRect(ctx, p.food, s.food.x * CELL + 4, s.food.y * CELL + 4, CELL - 8, CELL - 8, p.glow);
       }
-      ctx.shadowBlur = 0;
 
       if (p.scanlines) {
         ctx.fillStyle = "rgba(0,0,0,0.15)";
@@ -248,7 +235,7 @@ export default function SerpienteGame({
       // wall collision
       if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) {
         s.gameOver = true;
-        callbacksRef.current.onLivesChange(0);
+        emit.lives(0);
         callbacksRef.current.onGameOver();
         return;
       }
@@ -256,7 +243,7 @@ export default function SerpienteGame({
       // self collision
       if (s.snake.some((c) => c.x === nx && c.y === ny)) {
         s.gameOver = true;
-        callbacksRef.current.onLivesChange(0);
+        emit.lives(0);
         callbacksRef.current.onGameOver();
         return;
       }
@@ -272,10 +259,10 @@ export default function SerpienteGame({
         const newLevel = Math.floor(s.foodEaten / FOODS_PER_LEVEL) + 1;
         if (newLevel !== s.level) {
           s.level = newLevel;
-          callbacksRef.current.onLevelChange(s.level);
+          emit.level(s.level);
         }
         s.food = randomFood(s.snake);
-        callbacksRef.current.onScoreChange(s.score);
+        emit.score(s.score);
       } else {
         s.snake = [newHead, ...s.snake.slice(0, -1)];
       }
@@ -313,9 +300,9 @@ export default function SerpienteGame({
     }
 
     // init callbacks with starting state
-    callbacksRef.current.onLivesChange(1);
-    callbacksRef.current.onScoreChange(0);
-    callbacksRef.current.onLevelChange(1);
+    emit.lives(1);
+    emit.score(0);
+    emit.level(1);
 
     redrawRef.current = () => draw(stateRef.current);
 
@@ -354,3 +341,5 @@ export default function SerpienteGame({
     </div>
   );
 }
+
+export default memo(SerpienteGame);
