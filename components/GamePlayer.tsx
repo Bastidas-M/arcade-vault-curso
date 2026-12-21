@@ -17,6 +17,7 @@ const BloqueBusterGame = dynamic(() => import("@/components/games/BloqueBusterGa
 });
 const SerpienteGame = dynamic(() => import("@/components/games/SerpienteGame"), { ssr: false });
 const CruceNeonGame = dynamic(() => import("@/components/games/CruceNeonGame"), { ssr: false });
+const FroggerGame = dynamic(() => import("@/components/games/FroggerGame"), { ssr: false });
 
 interface GamePlayerProps {
   id: string;
@@ -42,6 +43,7 @@ export default function GamePlayer({ id, navigate }: GamePlayerProps) {
   const isBloqueBuster = id === "bloque-buster";
   const isSerpiente = id === "serpiente";
   const isCruceNeon = id === "cruce-neon";
+  const isFrogger = id === "frogger";
   const hasSkins = SKINNABLE_GAMES.includes(id);
 
   useEffect(() => {
@@ -49,16 +51,25 @@ export default function GamePlayer({ id, navigate }: GamePlayerProps) {
   }, [id]);
 
   useEffect(() => {
-    if (isRocas || isCaida || isBloqueBuster || isSerpiente || isCruceNeon || over || paused)
+    if (
+      isRocas ||
+      isCaida ||
+      isBloqueBuster ||
+      isSerpiente ||
+      isCruceNeon ||
+      isFrogger ||
+      over ||
+      paused
+    )
       return;
     const t = setInterval(() => setScore((s) => s + Math.floor(10 + Math.random() * 90)), 220);
     return () => clearInterval(t);
-  }, [isRocas, isCaida, isBloqueBuster, isSerpiente, isCruceNeon, over, paused]);
+  }, [isRocas, isCaida, isBloqueBuster, isSerpiente, isCruceNeon, isFrogger, over, paused]);
 
   useEffect(() => {
-    if (isRocas || isCaida || isBloqueBuster || isSerpiente || isCruceNeon) return;
+    if (isRocas || isCaida || isBloqueBuster || isSerpiente || isCruceNeon || isFrogger) return;
     if (score > 0 && score % 2500 < 100) setLevel((l) => l + 1);
-  }, [isRocas, isCaida, isBloqueBuster, isSerpiente, isCruceNeon, score]);
+  }, [isRocas, isCaida, isBloqueBuster, isSerpiente, isCruceNeon, isFrogger, score]);
 
   const restart = () => {
     setScore(0);
@@ -175,6 +186,16 @@ export default function GamePlayer({ id, navigate }: GamePlayerProps) {
           ) : isCruceNeon ? (
             <CruceNeonGame
               key={restartKey}
+              paused={paused}
+              onScoreChange={setScore}
+              onLivesChange={setLives}
+              onLevelChange={setLevel}
+              onGameOver={() => setOver(true)}
+            />
+          ) : isFrogger ? (
+            <FroggerGame
+              key={restartKey}
+              skin={skin}
               paused={paused}
               onScoreChange={setScore}
               onLivesChange={setLives}

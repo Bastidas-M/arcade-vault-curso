@@ -1,13 +1,14 @@
-// Layouts de controles táctiles por juego (SPEC 10).
+// Mapeo del gamepad neón (SPEC 11) a las teclas de cada juego.
 // Los botones emiten KeyboardEvent sintéticos sobre `window`, así que cada juego
 // reutiliza su manejo de teclado actual.
 
 export type TouchKey = "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight" | " ";
 
-export interface TouchButton {
+/** Controles físicos de la carcasa: D-pad (4) + botones B y A. */
+export type PadControl = "up" | "down" | "left" | "right" | "a" | "b";
+
+export interface PadBinding {
   key: TouchKey;
-  /** Glifo mostrado: '◄' '►' '▲' '▼' '⟳' '⤓' '●' */
-  label: string;
   /** Texto accesible (aria-label). */
   name: string;
   /**
@@ -17,50 +18,37 @@ export interface TouchButton {
   hold?: boolean;
   /** Si existe, reemite keydown cada N ms mientras esté presionado (Caída). */
   repeatMs?: number;
-  /** Solo en layouts 'split': lado de la pantalla donde se coloca el botón. */
-  side?: "left" | "right";
 }
 
-export interface TouchLayout {
-  /** dpad: cruz de 4 direcciones · row: fila única · split: grupos izquierda/derecha. */
-  kind: "dpad" | "row" | "split";
-  buttons: TouchButton[];
-}
+/** Control ausente del mapa => botón deshabilitado en la carcasa. */
+export type TouchLayout = Partial<Record<PadControl, PadBinding>>;
 
-export type TouchLayouts = Record<string, TouchLayout>;
+export type TouchLayouts = Record<string, TouchLayout>; // clave: id del juego
 
-const LEFT: TouchButton = { key: "ArrowLeft", label: "◄", name: "Izquierda" };
-const RIGHT: TouchButton = { key: "ArrowRight", label: "►", name: "Derecha" };
-const UP: TouchButton = { key: "ArrowUp", label: "▲", name: "Arriba" };
-const DOWN: TouchButton = { key: "ArrowDown", label: "▼", name: "Abajo" };
+const UP: PadBinding = { key: "ArrowUp", name: "Arriba" };
+const DOWN: PadBinding = { key: "ArrowDown", name: "Abajo" };
+const LEFT: PadBinding = { key: "ArrowLeft", name: "Izquierda" };
+const RIGHT: PadBinding = { key: "ArrowRight", name: "Derecha" };
 
 export const TOUCH_LAYOUTS: TouchLayouts = {
-  serpiente: { kind: "dpad", buttons: [UP, LEFT, RIGHT, DOWN] },
-  "cruce-neon": { kind: "dpad", buttons: [UP, LEFT, RIGHT, DOWN] },
+  serpiente: { up: UP, down: DOWN, left: LEFT, right: RIGHT },
+  "cruce-neon": { up: UP, down: DOWN, left: LEFT, right: RIGHT },
+  frogger: { up: UP, down: DOWN, left: LEFT, right: RIGHT },
   "bloque-buster": {
-    kind: "row",
-    buttons: [
-      { ...LEFT, hold: true },
-      { ...RIGHT, hold: true },
-    ],
+    left: { ...LEFT, hold: true },
+    right: { ...RIGHT, hold: true },
   },
   caida: {
-    kind: "split",
-    buttons: [
-      { ...LEFT, repeatMs: 130, side: "left" },
-      { ...DOWN, name: "Bajar", repeatMs: 70, side: "left" },
-      { ...RIGHT, repeatMs: 130, side: "left" },
-      { key: "ArrowUp", label: "⟳", name: "Rotar", side: "right" },
-      { key: " ", label: "⤓", name: "Caída rápida", side: "right" },
-    ],
+    left: { ...LEFT, repeatMs: 130 },
+    right: { ...RIGHT, repeatMs: 130 },
+    down: { ...DOWN, name: "Bajar", repeatMs: 70 },
+    b: { key: "ArrowUp", name: "Rotar" },
+    a: { key: " ", name: "Caída rápida" },
   },
   rocas: {
-    kind: "split",
-    buttons: [
-      { ...LEFT, name: "Girar izquierda", hold: true, side: "left" },
-      { ...RIGHT, name: "Girar derecha", hold: true, side: "left" },
-      { ...UP, name: "Propulsión", hold: true, side: "right" },
-      { key: " ", label: "●", name: "Disparar", hold: true, side: "right" },
-    ],
+    left: { ...LEFT, name: "Girar izquierda", hold: true },
+    right: { ...RIGHT, name: "Girar derecha", hold: true },
+    b: { key: "ArrowUp", name: "Propulsión", hold: true },
+    a: { key: " ", name: "Disparar", hold: true },
   },
 };

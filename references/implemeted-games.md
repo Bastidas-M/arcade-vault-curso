@@ -7,3 +7,4 @@
 | `bloque-buster` | BLOQUE BUSTER | ARCADE | Rebota la pelota y destruye muros de neón. | cyan |
 | `serpentina` | SERPENTINA | ARCADE | Crece sin morder tu propia cola. | green |
 | `cruce-neon` | CRUCE NEÓN | ARCADE | Cruza autopistas de luz y ríos de plasma. | magenta |
+| `frogger` | FROGGER | ARCADE | Cruza la carretera y el río sin convertirte en papilla. | lime |

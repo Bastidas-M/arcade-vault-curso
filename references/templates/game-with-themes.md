@@ -21,6 +21,7 @@ Verificado en `components/games/` el 2026-12-19. Los juegos que no están en Pen
 
 ## Hechos
 
+- [x] `frogger` — FROGGER · skins: clasico (default), neon, retro · aplicado 2026-12-20 · `components/games/FroggerGame.tsx`, `lib/skins.ts`, `components/GamePlayer.tsx`
 - [x] `rocas` — ROCAS · skins: clasico (default), neon, retro · aplicado 2026-12-19 · `components/games/RocasGame.tsx`, selector en `components/GamePlayer.tsx`
 - [x] `serpiente` — SERPIENTE · skins: clasico (default), neon, retro · aplicado 2026-12-20 · `components/games/SerpienteGame.tsx`
 - [x] `caida` — CAÍDA · skins: clasico (default), neon, retro · aplicado 2026-12-20 · `components/games/CaidaGame.tsx`
