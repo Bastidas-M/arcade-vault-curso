@@ -3276,3 +3276,20 @@ a {
     radial-gradient(circle at 50% 88%, #39ff14 0 12px, transparent 13px);
   filter: drop-shadow(0 0 6px rgba(57, 255, 20, 0.5));
 }
+
+/* ===== rendimiento en la página de juego (SPEC 12) =====
+   Con CPU lenta, el fondo animado, el ruido, el blend del CRT y el pulso del D-pad
+   hacen que la página supere los 20 ms por frame aunque el juego esté detenido.
+   Solo se aplican cuando la página contiene un juego (.av-player). */
+body:has(.av-player) .av-bg::before {
+  animation: none;
+}
+body:has(.av-player) .av-noise {
+  display: none;
+}
+body:has(.av-player) .crt-screen::after {
+  mix-blend-mode: normal;
+}
+body:has(.av-player) .dp-hub-gem {
+  animation: none;
+}

@@ -334,12 +334,71 @@ const SKINS: Record<SkinId, Palette> = {
   },
 };
 
+// Cache de sprites con brillo: el desenfoque de shadowBlur es lo más caro del dibujo,
+// así que cada forma con brillo se pinta una vez y después se copia con drawImage.
+const GLOW_MARGIN = 32;
+const glowCache = new Map<string, HTMLCanvasElement>();
+
+function glowSprite(
+  ctx: CanvasRenderingContext2D,
+  kind: "rect" | "circle" | "stroke",
+  color: string,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  glow: number
+) {
+  const key = `${kind}|${color}|${w}|${h}|${glow}`;
+  let sprite = glowCache.get(key);
+  if (!sprite) {
+    sprite = document.createElement("canvas");
+    sprite.width = Math.ceil(w) + GLOW_MARGIN * 2;
+    sprite.height = Math.ceil(h) + GLOW_MARGIN * 2;
+    const g = sprite.getContext("2d");
+    if (g) {
+      g.fillStyle = color;
+      g.shadowColor = color;
+      g.shadowBlur = glow;
+      if (kind === "rect") {
+        g.fillRect(GLOW_MARGIN, GLOW_MARGIN, w, h);
+      } else if (kind === "stroke") {
+        g.strokeStyle = color;
+        g.lineWidth = 2;
+        g.strokeRect(GLOW_MARGIN, GLOW_MARGIN, w, h);
+      } else {
+        g.beginPath();
+        g.arc(GLOW_MARGIN + w / 2, GLOW_MARGIN + h / 2, w / 2, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+    glowCache.set(key, sprite);
+  }
+  ctx.drawImage(sprite, x - GLOW_MARGIN, y - GLOW_MARGIN);
+}
+
+function glowRect(
+  ctx: CanvasRenderingContext2D,
+  color: string,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  glow: number
+) {
+  if (glow === 0) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+  } else {
+    glowSprite(ctx, "rect", color, x, y, w, h, glow);
+  }
+}
+
 function drawEntity(ctx: CanvasRenderingContext2D, lane: Lane, e: Entity, pal: Palette) {
   const x = e.col * CELL;
   const y = lane.row * CELL;
   const w = e.width * CELL;
   const pad = 5;
-  ctx.shadowBlur = pal.glow;
 
   if (e.type === "car") {
     const carColor =
@@ -350,10 +409,7 @@ function drawEntity(ctx: CanvasRenderingContext2D, lane: Lane, e: Entity, pal: P
           : lane.row === 8
             ? pal.carC
             : pal.carA;
-    ctx.fillStyle = carColor;
-    ctx.shadowColor = carColor;
-    ctx.fillRect(x + 2, y + pad, w - 4, CELL - pad * 2);
-    ctx.shadowBlur = 0;
+    glowRect(ctx, carColor, x + 2, y + pad, w - 4, CELL - pad * 2, pal.glow);
     ctx.fillStyle = pal.carWindow;
     ctx.fillRect(x + (lane.dir === 1 ? w - 14 : 6), y + pad + 3, 8, CELL - pad * 2 - 6);
     ctx.fillStyle = pal.wheel;
@@ -367,13 +423,8 @@ function drawEntity(ctx: CanvasRenderingContext2D, lane: Lane, e: Entity, pal: P
     const cabW = CELL * 0.8;
     const cabX = lane.dir === 1 ? x + w - cabW - 2 : x + 2;
     const boxX = lane.dir === 1 ? x + 2 : x + cabW + 2;
-    ctx.fillStyle = pal.truckBox;
-    ctx.shadowColor = pal.truckBox;
-    ctx.fillRect(boxX, y + pad, w - cabW - 4, CELL - pad * 2);
-    ctx.fillStyle = pal.truckCab;
-    ctx.shadowColor = pal.truckCab;
-    ctx.fillRect(cabX, y + pad + 2, cabW, CELL - pad * 2 - 4);
-    ctx.shadowBlur = 0;
+    glowRect(ctx, pal.truckBox, boxX, y + pad, w - cabW - 4, CELL - pad * 2, pal.glow);
+    glowRect(ctx, pal.truckCab, cabX, y + pad + 2, cabW, CELL - pad * 2 - 4, pal.glow);
     ctx.fillStyle = pal.truckGlass;
     ctx.fillRect(lane.dir === 1 ? cabX + cabW - 9 : cabX + 2, y + pad + 5, 7, CELL - pad * 2 - 10);
     ctx.fillStyle = pal.wheel;
@@ -385,10 +436,7 @@ function drawEntity(ctx: CanvasRenderingContext2D, lane: Lane, e: Entity, pal: P
       ctx.fill();
     }
   } else if (e.type === "log") {
-    ctx.fillStyle = pal.log;
-    ctx.shadowColor = pal.log;
-    ctx.fillRect(x, y + 6, w, CELL - 12);
-    ctx.shadowBlur = 0;
+    glowRect(ctx, pal.log, x, y + 6, w, CELL - 12, pal.glow);
     ctx.strokeStyle = pal.logGrain;
     ctx.lineWidth = 2;
     for (let lx = x + 10; lx < x + w - 6; lx += 14) {
@@ -404,15 +452,16 @@ function drawEntity(ctx: CanvasRenderingContext2D, lane: Lane, e: Entity, pal: P
       ctx.beginPath();
       ctx.arc(cx, cy, 15, 0, Math.PI * 2);
       if (e.submerged) {
-        ctx.shadowBlur = 0;
         ctx.strokeStyle = pal.turtleSub;
         ctx.lineWidth = 2;
         ctx.stroke();
       } else {
-        ctx.fillStyle = pal.turtle;
-        ctx.shadowColor = pal.turtle;
-        ctx.fill();
-        ctx.shadowBlur = 0;
+        if (pal.glow === 0) {
+          ctx.fillStyle = pal.turtle;
+          ctx.fill();
+        } else {
+          glowSprite(ctx, "circle", pal.turtle, cx - 15, cy - 15, 30, 30, pal.glow);
+        }
         ctx.strokeStyle = pal.turtleStroke;
         ctx.lineWidth = 2;
         ctx.stroke();
@@ -429,7 +478,38 @@ function drawEntity(ctx: CanvasRenderingContext2D, lane: Lane, e: Entity, pal: P
   ctx.shadowBlur = 0;
 }
 
+const frogCache = new Map<string, HTMLCanvasElement>();
+const FROG_BOX = 96; // lado del sprite: rana (≈ 56 px con patas y escala) + margen de brillo
+
 function drawFrogShape(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  angle: number,
+  scale: number,
+  legsOut: boolean,
+  pal: Palette
+) {
+  if (pal.glow === 0) {
+    paintFrog(ctx, cx, cy, angle, scale, legsOut, pal);
+    return;
+  }
+  // Con brillo se pinta una vez por pose y se copia con drawImage.
+  const sc = Math.round(scale * 100) / 100;
+  const key = `${pal.frog}|${angle}|${sc}|${legsOut}|${pal.glow}`;
+  let sprite = frogCache.get(key);
+  if (!sprite) {
+    sprite = document.createElement("canvas");
+    sprite.width = FROG_BOX;
+    sprite.height = FROG_BOX;
+    const g = sprite.getContext("2d");
+    if (g) paintFrog(g, FROG_BOX / 2, FROG_BOX / 2, angle, sc, legsOut, pal);
+    frogCache.set(key, sprite);
+  }
+  ctx.drawImage(sprite, cx - FROG_BOX / 2, cy - FROG_BOX / 2);
+}
+
+function paintFrog(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
@@ -518,12 +598,13 @@ function draw(ctx: CanvasRenderingContext2D, s: GameState, pal: Palette) {
   GOAL_STARTS.forEach((c, i) => {
     ctx.fillStyle = pal.goalFill;
     ctx.fillRect(c * CELL, 22, CELL * 2, CELL - 22);
-    ctx.strokeStyle = pal.goalStroke;
-    ctx.shadowColor = pal.goalStroke;
-    ctx.shadowBlur = pal.glow;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(c * CELL + 1, 23, CELL * 2 - 2, CELL - 24);
-    ctx.shadowBlur = 0;
+    if (pal.glow === 0) {
+      ctx.strokeStyle = pal.goalStroke;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(c * CELL + 1, 23, CELL * 2 - 2, CELL - 24);
+    } else {
+      glowSprite(ctx, "stroke", pal.goalStroke, c * CELL + 1, 23, CELL * 2 - 2, CELL - 24, pal.glow);
+    }
     if (s.goals[i]) {
       drawFrogShape(ctx, c * CELL + CELL, CELL - 8, 0, 0.6, false, pal);
     }
@@ -531,7 +612,12 @@ function draw(ctx: CanvasRenderingContext2D, s: GameState, pal: Palette) {
 
   // Entidades
   for (const lane of s.lanes) {
-    for (const e of lane.entities) drawEntity(ctx, lane, e, pal);
+    for (const e of lane.entities) {
+      // Fuera del canvas (más margen para el brillo) no se ve: no se dibuja.
+      const ex = e.col * CELL;
+      if (ex + e.width * CELL < -40 || ex > CANVAS_W + 40) continue;
+      drawEntity(ctx, lane, e, pal);
+    }
   }
 
   // Rana
