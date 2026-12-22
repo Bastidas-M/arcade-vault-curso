@@ -2091,6 +2091,50 @@ a {
   }
 }
 
+/* ===== player: escritorio — la página de juego cabe en la ventana ===== */
+/* Misma media query que DESKTOP_QUERY en hooks/useResponsiveCanvas.ts.
+   Nav, HUD y marco miden lo que necesiten; la pantalla CRT recibe el resto. */
+@media (min-width: 721px) and (pointer: fine) {
+  /* !important: el contenedor raíz trae min-height en línea (app/layout.tsx) */
+  body > div:has(.av-player) {
+    height: 100dvh;
+    min-height: 520px !important;
+  }
+  body > div:has(.av-player) > footer {
+    display: none;
+  }
+  .av-main:has(.av-player),
+  .av-player,
+  .av-player .crt {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .av-player {
+    flex: 1;
+    width: 100%;
+    margin: 0 auto;
+    padding-top: 8px;
+    padding-bottom: 14px;
+  }
+  .player-hud {
+    padding: 8px 18px;
+    margin-bottom: 10px;
+  }
+  .av-player .crt {
+    flex: 1;
+    padding: 12px;
+  }
+  .av-player .crt-screen {
+    flex: 1;
+    min-height: 0;
+    aspect-ratio: auto;
+  }
+  .crt-bottom {
+    margin-top: 8px;
+  }
+}
+
 /* misc */
 .divider {
   height: 1px;

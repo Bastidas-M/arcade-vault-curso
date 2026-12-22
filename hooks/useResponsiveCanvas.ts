@@ -11,7 +11,16 @@ const TOUCH_CONTROLS_GAP = 16;
  * si no cabe todo sin scroll, la página hace scroll en vez de encoger el juego.
  */
 const COARSE_MIN_WIDTH_FRACTION = 0.7;
-/** Margen inferior mínimo en escritorio (px). */
+/**
+ * Escritorio: el alto de la pantalla CRT lo reparte el CSS (ver app/globals.css),
+ * así que se usa el alto real del contenedor.
+ */
+const DESKTOP_QUERY = "(min-width: 721px) and (pointer: fine)";
+/** Aire entre el canvas y el borde curvo de la pantalla en escritorio (px). */
+const DESKTOP_SCREEN_INSET = 16;
+/** Tope de escala en escritorio: permite llenar monitores grandes. */
+const DESKTOP_MAX_SCALE = 2.5;
+/** Margen inferior mínimo en ventanas estrechas sin táctil (px). */
 const DESKTOP_BOTTOM_MARGIN = 24;
 
 export interface ResponsiveCanvas {
@@ -30,6 +39,8 @@ export interface ResponsiveCanvas {
  * para caber en su contenedor y en el viewport visible, sin deformarse.
  *
  * scale = min(anchoContenedor / logicalW, altoDisponible / logicalH, maxScale)
+ *
+ * En escritorio el tope es DESKTOP_MAX_SCALE en lugar de `maxScale`.
  *
  * El juego debe asignar `canvas.width = cssW`, `canvas.height = cssH` y dibujar
  * con `ctx.setTransform(scale, 0, 0, scale, 0, 0)`; la lógica sigue en
@@ -62,11 +73,15 @@ export function useResponsiveCanvas(
       const controlsH = controls ? controls.offsetHeight : 0;
       reserve = CRT_CHROME + (controlsH > 0 ? controlsH + TOUCH_CONTROLS_GAP : 0);
     }
-    const availH = viewportH - top - reserve;
+    const desktop = window.matchMedia(DESKTOP_QUERY).matches;
+    const availH = desktop
+      ? el.clientHeight - DESKTOP_SCREEN_INSET
+      : viewportH - top - reserve;
+    const limit = desktop ? DESKTOP_MAX_SCALE : maxScale;
 
     if (availW <= 0) return;
 
-    const widthScale = Math.min(availW / logicalW, maxScale);
+    const widthScale = Math.min(availW / logicalW, limit);
     let next = widthScale;
     // Si aún no hay alto utilizable (layout sin resolver), solo limita por ancho.
     if (availH > 0) next = Math.min(next, availH / logicalH);
