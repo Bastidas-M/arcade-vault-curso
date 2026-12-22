@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Arcade Vault is an online platform for playing games and competing for the highest score. Users can browse a game catalog, play Canvas-based games, submit scores, and view the Hall of Fame leaderboard.
+Arcade Vault is an online platform for playing games and competing for the highest score. Users can browse a game catalog, play Canvas-based games, submit scores, and view the Hall of Fame leaderboard. Guests can play; only signed-in users can save scores.
 
 Development follows **Spec Driven Design** using the `/spec` and `/spec-impl` skills from [Klerith/fernando-skills](https://github.com/Klerith/fernando-skills), installed with:
 
@@ -37,9 +37,19 @@ A `PostToolUse` hook (`.claude/hooks/format-and-lint.js`) runs Prettier and `esl
 - **Tailwind CSS v4** is wired through a Turbopack CSS loader rule (`@tailwindcss/turbopack`), not PostCSS. Theme tokens live in `app/globals.css` via `@import "tailwindcss"` and `@theme inline` (there is no `tailwind.config.*`).
 - Layout props use the generated global type `LayoutProps<"/">` (likewise `PageProps<...>`) rather than hand-written prop types.
 - Path alias: `@/*` → project root.
-- **Supabase** is used for the game catalog (`games` table) and global leaderboard (`scores` table). The app uses the client in `lib/supabase.ts`. Env vars required: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+- **Supabase** is used for authentication, the game catalog (`games` table) and the global leaderboard (`scores` table). Public reads use the client in `lib/supabase.ts`; anything that needs the session uses `lib/supabase/client.ts` (browser) or `lib/supabase/server.ts` (server). Env vars required: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
 
 ## Architecture
+
+### Authentication (Spec 14)
+
+- Supabase Auth with email + password and mandatory email confirmation. The confirmation link lands on `app/auth/confirm/route.ts`.
+- The session lives in cookies. `proxy.ts` (Next 16 replacement for `middleware`) refreshes it; it protects no route.
+- `context/UserContext.tsx` exposes `user` (`id`, `name`, `email`), `loading` and `signOut`. `name` is `profiles.username`.
+- `profiles` rows are created by the `handle_new_user` trigger from the `username` sent at sign-up, so creating a user by hand in the dashboard fails.
+- RLS: `scores` accepts inserts only from authenticated users, with their own `user_id` and `username`. Rows from before Spec 14 have `user_id` null.
+- New tables need an explicit `grant`: an RLS policy alone is not enough in this project.
+- The SQL was run by hand in the dashboard (no migrations folder); it is recorded in `specs/14-autenticacion-usuarios.md`. Custom SMTP is still pending: the default one only mails project team members.
 
 ### Routing (App Router)
 
@@ -54,6 +64,7 @@ A `PostToolUse` hook (`.claude/hooks/format-and-lint.js`) runs Prettier and `esl
 | `/hall-of-fame`    | `app/hall-of-fame/page.tsx`    | `components/HallOfFame.tsx` |
 | `/auth`            | `app/auth/page.tsx`            | `components/Auth.tsx`       |
 | `/about`           | `app/about/page.tsx`           | `components/About.tsx`      |
+| `/auth/confirm`    | `app/auth/confirm/route.ts`    | — (route handler)           |
 
 The two `[id]` pages render the component through a `*Client.tsx` wrapper in the same folder.
 
@@ -62,7 +73,7 @@ The two `[id]` pages render the component through a `*Client.tsx` wrapper in the
 - `lib/types.ts` — shared interfaces (`Game`, `ScoreRow`, `User`, `Route`, `RouteName`)
 - `lib/routes.ts` — `routeToPath()` and `pathnameToRouteName()` helpers
 - `lib/supabase.ts` — Supabase client + its own `ScoreRow` (DB row, different from the one in `lib/types.ts`)
-- `lib/supabase/client.ts`, `lib/supabase/server.ts` — `@supabase/ssr` helpers (Spec 04), not imported anywhere yet
+- `lib/supabase/client.ts`, `lib/supabase/server.ts` — `@supabase/ssr` helpers that carry the user session
 - `lib/games.ts` — `fetchGames()`, `fetchGame()` from the `games` table
 - `lib/data.ts` — `seededScores()`, fake scores used by `GameDetail`
 - `lib/gameStats.ts`, `lib/statEmitter.ts` — score/lives/level store and emit-on-change helper
@@ -72,7 +83,8 @@ The two `[id]` pages render the component through a `*Client.tsx` wrapper in the
 - `hooks/useResponsiveCanvas.ts` — canvas scaling
 - `hooks/useNavigate.ts` — programmatic navigation
 - `components/GameHud.tsx`, `components/TouchControls.tsx` — play page HUD and mobile gamepad
-- `context/UserContext.tsx` — global user state (name)
+- `context/UserContext.tsx` — Supabase session and profile name
+- `proxy.ts` — refreshes the auth session cookies
 - `app/api/contact/route.ts` — contact form API route (email sending)
 
 ### Games (Canvas 2D, `components/games/`)
@@ -111,6 +123,7 @@ Registry of implemented games: `references/implemeted-games.md`.
 - **Spec 11** — Neon gamepad on mobile
 - **Spec 12** — Mobile performance: measurement and optimization
 - **Spec 13** — Game code optimization (React and canvas)
+- **Spec 14** — Sign-up, login and authentication (Supabase Auth)
 
 ## Agents
 
