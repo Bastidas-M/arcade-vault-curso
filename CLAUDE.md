@@ -93,6 +93,8 @@ Each game is a self-contained `'use client'` React component that renders a `<ca
 - `skin-designer` (`.claude/agents/skin-designer.md`) — aplica skins (`clasico` default, `neon`, `retro`) a **un juego por invocación**, solo si está listado en `references/templates/game-with-themes.md` (Pendientes → Hechos, ese archivo es el registro). No toca la jugabilidad. Sin Bash: no corre lint/build. Pásale el id y la fecha en el prompt.
 - `mobile-porter` (`.claude/agents/mobile-porter.md`) — audita y corrige que **un juego por invocación** (o la página de juego) se vea y se juegue bien en móvil portrait y escritorio, usando `specs/10-juegos-en-movil.md` como checklist. Usa Playwright (capturas en `.playwright-screenshots/`) y corre lint/build. Pásale el id y la fecha en el prompt.
 
+- `game-performance-booster` (`.claude/agents/game-performance-booster.md`) — audita y corrige el rendimiento (React y canvas) de **un juego por invocación** usando `specs/13-optimizar-codigo-juegos.md` como checklist, sin cambiar reglas ni apariencia. Toma capturas antes/después si cambia el dibujo y corre lint/build. Pásale el id y la fecha en el prompt.
+
 ## Skills
 
 - Usa siempre el skill `/frontend-design` para hacer interfaces de usuario.
