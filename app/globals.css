@@ -1855,31 +1855,44 @@ a {
   border-color: var(--cyan);
   box-shadow: 0 0 12px rgba(0, 245, 255, 0.35);
 }
-.auth-divider {
+.auth-tabs button:focus-visible,
+.auth-card .btn:focus-visible {
+  outline: 2px solid var(--yellow);
+  outline-offset: 2px;
+}
+.auth-card .btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.auth-hint {
+  font-size: 11px;
+  color: var(--ink-dim);
+}
+.auth-msg {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  font-size: 12px;
+  border: 1px solid var(--line);
+}
+.auth-msg.error {
+  border-color: var(--magenta);
+  background: rgba(255, 0, 110, 0.08);
+}
+.auth-account {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 12px;
-  margin: 16px 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.auth-account p {
+  margin: 0;
+  color: var(--ink-dim);
+}
+.auth-account .player-name {
   font-family: var(--pixel);
-  font-size: 8px;
-  color: var(--ink-faint);
-  letter-spacing: 0.16em;
-}
-.auth-divider::before,
-.auth-divider::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--line);
-}
-.social {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-.social .btn {
-  padding: 12px;
-  font-size: 9px;
+  font-size: 18px;
+  line-height: 1.6;
 }
 
 /* ===== salón ===== */

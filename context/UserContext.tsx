@@ -1,45 +1,82 @@
-'use client';
+"use client";
 
-import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
-import type { User } from '@/lib/types';
+import { createContext, useContext, useState, useEffect, type ReactNode } from "react";
+import { createClient } from "@/lib/supabase/client";
+import type { User } from "@/lib/types";
 
 interface UserContextValue {
   user: User | null;
-  login: (user: User) => void;
-  signOut: () => void;
+  /** true mientras no se sabe todavía si hay sesión. */
+  loading: boolean;
+  signOut: () => Promise<void>;
+}
+
+interface SessionUser {
+  id: string;
+  email: string;
+  /** Usuario escrito al registrarse; solo se usa si no se puede leer `profiles`. */
+  fallbackName: string;
 }
 
 const UserContext = createContext<UserContextValue | null>(null);
 
 export function UserProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+  // undefined: aún sin respuesta; null: sin sesión.
+  const [session, setSession] = useState<SessionUser | null | undefined>(undefined);
+  const [profile, setProfile] = useState<{ id: string; name: string } | null>(null);
 
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem('av_user');
-      if (stored) setUser(JSON.parse(stored));
-    } catch {}
+    const supabase = createClient();
+    // Emite INITIAL_SESSION al suscribirse. No llamar a Supabase dentro del callback: se bloquea.
+    const { data } = supabase.auth.onAuthStateChange((_event, next) => {
+      const u = next?.user;
+      setSession(
+        u
+          ? {
+              id: u.id,
+              email: u.email ?? "",
+              fallbackName: String(u.user_metadata.username ?? "").toUpperCase(),
+            }
+          : null
+      );
+    });
+    return () => data.subscription.unsubscribe();
   }, []);
 
-  const login = (u: User) => {
-    setUser(u);
-    try { localStorage.setItem('av_user', JSON.stringify(u)); } catch {}
+  const userId = session?.id;
+  const fallbackName = session?.fallbackName;
+
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    createClient()
+      .from("profiles")
+      .select("username")
+      .eq("id", userId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!cancelled) setProfile({ id: userId, name: data?.username ?? fallbackName ?? "" });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, fallbackName]);
+
+  const user: User | null =
+    session && profile?.id === session.id
+      ? { id: session.id, name: profile.name, email: session.email }
+      : null;
+  const loading = session === undefined || (session !== null && user === null);
+
+  const signOut = async () => {
+    await createClient().auth.signOut();
   };
 
-  const signOut = () => {
-    setUser(null);
-    try { localStorage.removeItem('av_user'); } catch {}
-  };
-
-  return (
-    <UserContext.Provider value={{ user, login, signOut }}>
-      {children}
-    </UserContext.Provider>
-  );
+  return <UserContext.Provider value={{ user, loading, signOut }}>{children}</UserContext.Provider>;
 }
 
 export function useUser(): UserContextValue {
   const ctx = useContext(UserContext);
-  if (!ctx) throw new Error('useUser must be used inside UserProvider');
+  if (!ctx) throw new Error("useUser must be used inside UserProvider");
   return ctx;
 }

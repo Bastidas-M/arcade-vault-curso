@@ -3,9 +3,9 @@ export interface Game {
   title: string;
   short: string;
   long: string;
-  cat: 'ARCADE' | 'PUZZLE' | 'SHOOTER' | 'VERSUS';
+  cat: "ARCADE" | "PUZZLE" | "SHOOTER" | "VERSUS";
   cover: string;
-  color: 'cyan' | 'magenta' | 'yellow' | 'green';
+  color: "cyan" | "magenta" | "yellow" | "green";
   best: number;
   plays: string;
 }
@@ -18,10 +18,12 @@ export interface ScoreRow {
 }
 
 export interface User {
+  id: string;
   name: string;
+  email: string;
 }
 
-export type RouteName = 'home' | 'biblioteca' | 'detalle' | 'player' | 'auth' | 'salon' | 'about';
+export type RouteName = "home" | "biblioteca" | "detalle" | "player" | "auth" | "salon" | "about";
 
 export interface Route {
   name: RouteName;

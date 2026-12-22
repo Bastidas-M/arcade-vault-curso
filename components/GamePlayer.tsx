@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import dynamic from "next/dynamic";
 import { fetchGame } from "@/lib/games";
-import { supabase } from "@/lib/supabase";
+import { createClient } from "@/lib/supabase/client";
 import { useUser } from "@/context/UserContext";
 import type { GameRow } from "@/lib/games";
 import type { Route } from "@/lib/types";
@@ -58,14 +58,15 @@ function PlaceholderArena({
 }
 
 export default function GamePlayer({ id, navigate }: GamePlayerProps) {
-  const { user } = useUser();
+  const { user, loading } = useUser();
   const [game, setGame] = useState<GameRow | null>(null);
   const [store] = useState(createGameStatsStore);
 
   const [paused, setPaused] = useState(false);
   const [over, setOver] = useState(false);
-  const [name, setName] = useState(user ? user.name : "INVITADO");
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
   const [restartKey, setRestartKey] = useState(0);
   const [skin, setSkin] = useState<SkinId>("clasico");
 
@@ -92,16 +93,24 @@ export default function GamePlayer({ id, navigate }: GamePlayerProps) {
     setPaused(false);
     setOver(false);
     setSaved(false);
+    setSaveError(false);
     setRestartKey((k) => k + 1);
   };
 
   const handleSave = async () => {
-    await supabase.from("scores").insert({
+    if (!user) return;
+    setSaving(true);
+    setSaveError(false);
+    // Cliente con la sesión en cookies: la RLS solo admite al dueño de la puntuación.
+    const { error } = await createClient().from("scores").insert({
       game_id: id,
-      player_name: name,
+      user_id: user.id,
+      player_name: user.name,
       score: store.get().score,
     });
-    setSaved(true);
+    setSaving(false);
+    if (error) setSaveError(true);
+    else setSaved(true);
   };
 
   if (!game) return null;
@@ -109,7 +118,7 @@ export default function GamePlayer({ id, navigate }: GamePlayerProps) {
   return (
     <div className="av-player fade-in">
       <div className="player-hud">
-        <GameHud store={store} name={name} />
+        <GameHud store={store} name={user?.name ?? "INVITADO"} />
         <div className="hud-actions">
           {hasSkins && (
             <select
@@ -236,19 +245,33 @@ export default function GamePlayer({ id, navigate }: GamePlayerProps) {
             <h2>FIN DEL JUEGO</h2>
             <div className="final-label">PUNTUACIÓN FINAL</div>
             <div className="final">{store.get().score.toLocaleString("es-ES")}</div>
-            {!saved ? (
-              <div className="input-row">
-                <input
-                  value={name}
-                  onChange={(e) => setName(e.target.value.toUpperCase().slice(0, 10))}
-                  placeholder="TUS INICIALES"
-                />
-                <button className="btn yellow" onClick={handleSave}>
-                  GUARDAR PUNTUACIÓN
-                </button>
-              </div>
-            ) : (
+            {saved ? (
               <div className="toast-saved">▸ PUNTUACIÓN GUARDADA_</div>
+            ) : user ? (
+              <>
+                {saveError && (
+                  <p className="auth-msg error" role="alert">
+                    No se pudo guardar la puntuación. Revisa tu conexión y reintenta.
+                  </p>
+                )}
+                <div className="input-row" style={{ justifyContent: "center" }}>
+                  <button className="btn yellow" onClick={handleSave} disabled={saving}>
+                    {saving ? "GUARDANDO…" : `GUARDAR COMO ${user.name}`}
+                  </button>
+                </div>
+              </>
+            ) : loading ? null : (
+              <>
+                <div className="input-row" style={{ justifyContent: "center" }}>
+                  <button className="btn yellow" onClick={() => navigate({ name: "auth" })}>
+                    INICIA SESIÓN PARA GUARDAR
+                  </button>
+                </div>
+                <p className="auth-hint">
+                  Esta partida de invitado no se conservará. Entra antes de jugar para aparecer en
+                  el Salón de la Fama.
+                </p>
+              </>
             )}
             <div className="actions">
               <button className="btn" onClick={restart}>
