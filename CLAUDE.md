@@ -145,6 +145,7 @@ Full definition of each one in `.claude/agents/<name>.md`; read it before invoki
 - `skin-designer` — aplica skins a un juego.
 - `mobile-porter` — revisa y corrige un juego en móvil y escritorio.
 - `game-performance-booster` — audita y corrige el rendimiento de un juego.
+- `security-guard` — audita y corrige la seguridad de la aplicación y de la base de datos.
 
 ## Skills
 
