@@ -23,7 +23,7 @@ export interface User {
   email: string;
 }
 
-export type RouteName = "home" | "biblioteca" | "detalle" | "player" | "auth" | "salon" | "about";
+export type RouteName = "home" | "biblioteca" | "detalle" | "player" | "auth" | "cuenta" | "salon" | "about";
 
 export interface Route {
   name: RouteName;

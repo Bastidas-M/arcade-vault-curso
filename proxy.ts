@@ -1,9 +1,13 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-/** Refresca la sesión de Supabase guardada en cookies. No protege ninguna ruta. */
+/**
+ * Refresca la sesión de Supabase guardada en cookies y protege las rutas privadas.
+ * Es una comprobación optimista: los datos los protege RLS.
+ */
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
+  let sessionHeaders: Record<string, string> = {};
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -21,6 +25,7 @@ export async function proxy(request: NextRequest) {
             response.cookies.set(name, value, options)
           );
           // Impiden que un CDN cachee una respuesta con la sesión de otro usuario.
+          sessionHeaders = headers;
           Object.entries(headers).forEach(([key, value]) => response.headers.set(key, value));
         },
       },
@@ -28,9 +33,23 @@ export async function proxy(request: NextRequest) {
   );
 
   // Valida el token y, si caducó, lo renueva. No quitar.
-  await supabase.auth.getClaims();
+  const { data } = await supabase.auth.getClaims();
+  const signedIn = Boolean(data?.claims);
 
-  return response;
+  const { pathname } = request.nextUrl;
+  const target =
+    pathname === "/account" && !signedIn
+      ? "/auth"
+      : pathname === "/auth" && signedIn
+        ? "/account"
+        : null;
+  if (!target) return response;
+
+  // La redirección es una respuesta nueva: hay que llevarle la sesión refrescada.
+  const redirect = NextResponse.redirect(new URL(target, request.url));
+  response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
+  Object.entries(sessionHeaders).forEach(([key, value]) => redirect.headers.set(key, value));
+  return redirect;
 }
 
 export const config = {

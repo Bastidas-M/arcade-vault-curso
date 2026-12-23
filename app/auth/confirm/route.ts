@@ -2,7 +2,7 @@ import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
-/** Destino del enlace del correo de confirmación: crea la sesión y redirige a /auth. */
+/** Destino del enlace del correo de confirmación: crea la sesión y redirige a /account. */
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
   const code = searchParams.get("code");
@@ -22,6 +22,6 @@ export async function GET(request: NextRequest) {
 
   // Sin sesión (enlace caducado, o abierto en otro navegador): /auth pide iniciar sesión.
   return NextResponse.redirect(
-    new URL(confirmed ? "/auth" : "/auth?estado=confirmar", request.url)
+    new URL(confirmed ? "/account" : "/auth?estado=confirmar", request.url)
   );
 }
