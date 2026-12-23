@@ -3,12 +3,13 @@
 import { useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { useUser } from "@/context/UserContext";
+import UserMenu from "@/components/UserMenu";
 import { routeToPath, pathnameToRouteName } from "@/lib/routes";
 import type { Route } from "@/lib/types";
 
 export default function Nav() {
   const [open, setOpen] = useState(false);
-  const { user, loading } = useUser();
+  const { user, loading, signOut } = useUser();
   const router = useRouter();
   const pathname = usePathname();
   const activeRoute = pathnameToRouteName(pathname);
@@ -58,9 +59,11 @@ export default function Nav() {
         </div>
 
         {user ? (
-          <button className="btn ghost auth-btn" onClick={() => go({ name: "auth" })}>
-            {user.name}
-          </button>
+          <UserMenu
+            user={user}
+            onAccount={() => go({ name: "auth" })}
+            onSignOut={() => void signOut()}
+          />
         ) : (
           <button
             className="btn auth-btn"
