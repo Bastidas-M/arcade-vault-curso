@@ -44,12 +44,20 @@ A `PostToolUse` hook (`.claude/hooks/format-and-lint.js`) runs Prettier and `esl
 ### Authentication (Spec 14)
 
 - Supabase Auth with email + password and mandatory email confirmation. The confirmation link lands on `app/auth/confirm/route.ts`.
-- The session lives in cookies. `proxy.ts` (Next 16 replacement for `middleware`) refreshes it; it protects no route.
+- The session lives in cookies. `proxy.ts` (Next 16 replacement for `middleware`) refreshes it and redirects: `/account` without a session goes to `/auth`, and `/auth` with a session goes to `/account`. Every other route is public. This is an optimistic check; data is protected by RLS.
 - `context/UserContext.tsx` exposes `user` (`id`, `name`, `email`), `loading` and `signOut`. `name` is `profiles.username`.
 - `profiles` rows are created by the `handle_new_user` trigger from the `username` sent at sign-up, so creating a user by hand in the dashboard fails.
 - RLS: `scores` accepts inserts only from authenticated users, with their own `user_id` and `username`. Rows from before Spec 14 have `user_id` null.
 - New tables need an explicit `grant`: an RLS policy alone is not enough in this project.
-- The SQL was run by hand in the dashboard (no migrations folder); it is recorded in `specs/14-autenticacion-usuarios.md`. Custom SMTP is still pending: the default one only mails project team members.
+
+### Security (Spec 15)
+
+- `next.config.ts` sends security headers on every route (`nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, HSTS, `Permissions-Policy`). There is no CSP.
+- New passwords need 8+ characters with lowercase, uppercase, digit and symbol. `lib/password.ts` only warns; Supabase "Password requirements" enforces it, so keep both in sync. Login does not check it.
+- Supabase dashboard settings: sign-ups and sign-ins limited to 10 per 5 minutes per IP; `EXECUTE` on `handle_new_user()` revoked from `public`, `anon` and `authenticated`.
+- Accepted Security Advisor warning: `auth_leaked_password_protection` (needs the Pro plan).
+
+- The SQL was run by hand in the dashboard (no migrations folder); it is recorded in `specs/14-autenticacion-usuarios.md` and `specs/15-seguridad-basica.md`. Custom SMTP is still pending: the default one only mails project team members.
 
 ### Routing (App Router)
 
@@ -63,6 +71,7 @@ A `PostToolUse` hook (`.claude/hooks/format-and-lint.js`) runs Prettier and `esl
 | `/games/[id]/play` | `app/games/[id]/play/page.tsx` | `components/GamePlayer.tsx` |
 | `/hall-of-fame`    | `app/hall-of-fame/page.tsx`    | `components/HallOfFame.tsx` |
 | `/auth`            | `app/auth/page.tsx`            | `components/Auth.tsx`       |
+| `/account`         | `app/account/page.tsx`         | `components/Account.tsx`    |
 | `/about`           | `app/about/page.tsx`           | `components/About.tsx`      |
 | `/auth/confirm`    | `app/auth/confirm/route.ts`    | — (route handler)           |
 
@@ -76,6 +85,7 @@ The two `[id]` pages render the component through a `*Client.tsx` wrapper in the
 - `lib/supabase/client.ts`, `lib/supabase/server.ts` — `@supabase/ssr` helpers that carry the user session
 - `lib/games.ts` — `fetchGames()`, `fetchGame()` from the `games` table
 - `lib/data.ts` — `seededScores()`, fake scores used by `GameDetail`
+- `lib/password.ts` — password requirements shown on sign-up
 - `lib/gameStats.ts`, `lib/statEmitter.ts` — score/lives/level store and emit-on-change helper
 - `lib/canvasGlow.ts` — cached glow drawing (use instead of `shadowBlur` in game loops)
 - `lib/skins.ts` — skin ids and `SKINNABLE_GAMES`
@@ -84,7 +94,7 @@ The two `[id]` pages render the component through a `*Client.tsx` wrapper in the
 - `hooks/useNavigate.ts` — programmatic navigation
 - `components/GameHud.tsx`, `components/TouchControls.tsx` — play page HUD and mobile gamepad
 - `context/UserContext.tsx` — Supabase session and profile name
-- `proxy.ts` — refreshes the auth session cookies
+- `proxy.ts` — refreshes the auth session cookies and guards `/account` and `/auth`
 - `app/api/contact/route.ts` — contact form API route (email sending)
 
 ### Games (Canvas 2D, `components/games/`)
@@ -124,6 +134,7 @@ Registry of implemented games: `references/implemeted-games.md`.
 - **Spec 12** — Mobile performance: measurement and optimization
 - **Spec 13** — Game code optimization (React and canvas)
 - **Spec 14** — Sign-up, login and authentication (Supabase Auth)
+- **Spec 15** — Basic security: headers, protected `/account`, strong passwords, Supabase hardening
 
 ## Agents
 
@@ -134,6 +145,7 @@ Full definition of each one in `.claude/agents/<name>.md`; read it before invoki
 - `skin-designer` — aplica skins a un juego.
 - `mobile-porter` — revisa y corrige un juego en móvil y escritorio.
 - `game-performance-booster` — audita y corrige el rendimiento de un juego.
+- `security-guard` — audita y corrige la seguridad de la aplicación y de la base de datos.
 
 ## Skills
 

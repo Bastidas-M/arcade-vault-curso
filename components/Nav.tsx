@@ -13,6 +13,7 @@ export default function Nav() {
   const router = useRouter();
   const pathname = usePathname();
   const activeRoute = pathnameToRouteName(pathname);
+  const accountRoute = user || loading ? "cuenta" : "auth";
 
   const isActive = (name: string) =>
     activeRoute === name ||
@@ -61,7 +62,7 @@ export default function Nav() {
         {user ? (
           <UserMenu
             user={user}
-            onAccount={() => go({ name: "auth" })}
+            onAccount={() => go({ name: "cuenta" })}
             onSignOut={() => void signOut()}
           />
         ) : (
@@ -103,7 +104,10 @@ export default function Nav() {
         <a className={isActive("about") ? "active" : ""} onClick={() => go({ name: "about" })}>
           Acerca
         </a>
-        <a className={isActive("auth") ? "active" : ""} onClick={() => go({ name: "auth" })}>
+        <a
+          className={isActive(accountRoute) ? "active" : ""}
+          onClick={() => go({ name: accountRoute })}
+        >
           {user || loading ? "Cuenta" : "Iniciar Sesión"}
         </a>
         <div style={{ flex: 1 }} />

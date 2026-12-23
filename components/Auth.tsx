@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useState } from "react";
-import { useUser } from "@/context/UserContext";
+import { missingPasswordRules, PASSWORD_RULES } from "@/lib/password";
 import { createClient } from "@/lib/supabase/client";
 import type { Route } from "@/lib/types";
 
@@ -12,14 +12,13 @@ interface AuthProps {
 }
 
 const USERNAME_PATTERN = /^[A-Z0-9_]{3,10}$/;
-const MIN_PASSWORD = 8;
 
 const ERRORS: Record<string, string> = {
   invalid_credentials: "Email o contraseña incorrectos.",
   email_not_confirmed: "Todavía no has confirmado tu email.",
   email_address_invalid: "Ese email no es válido.",
   email_address_not_authorized: "No podemos enviar correos a esa dirección.",
-  weak_password: "Esa contraseña es demasiado débil. Usa una más larga.",
+  weak_password: "Usa 8 caracteres o más, con minúscula, mayúscula, número y símbolo.",
   over_email_send_rate_limit: "Se han enviado demasiados correos. Espera un rato y reintenta.",
   over_request_rate_limit: "Demasiados intentos. Espera un momento y reintenta.",
   // El trigger de `profiles` falla si el usuario se ocupó entre la comprobación y el registro.
@@ -32,7 +31,6 @@ const errorText = (code: string | undefined) =>
 const confirmUrl = () => `${window.location.origin}/auth/confirm`;
 
 export default function Auth({ navigate, confirmNotice = false }: AuthProps) {
-  const { user, loading, signOut } = useUser();
   const [tab, setTab] = useState<"in" | "up">("in");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -68,8 +66,9 @@ export default function Auth({ navigate, confirmNotice = false }: AuthProps) {
       setError("El usuario debe tener de 3 a 10 letras, números o guiones bajos.");
       return;
     }
-    if (pass.length < MIN_PASSWORD) {
-      setError(`La contraseña debe tener al menos ${MIN_PASSWORD} caracteres.`);
+    const missing = missingPasswordRules(pass);
+    if (missing.length > 0) {
+      setError(`A la contraseña le falta: ${missing.join(", ")}.`);
       return;
     }
 
@@ -115,7 +114,7 @@ export default function Auth({ navigate, confirmNotice = false }: AuthProps) {
       setBusy(false);
       return;
     }
-    // `busy` sigue activo hasta salir, para que no asome el panel de cuenta.
+    // `busy` sigue activo hasta salir, para que no se pueda reenviar el formulario.
     navigate({ name: "biblioteca" });
   };
 
@@ -166,25 +165,7 @@ export default function Auth({ navigate, confirmNotice = false }: AuthProps) {
 
   let body: React.ReactNode;
 
-  if ((loading || user) && !busy) {
-    body = user ? (
-      <div className="auth-account">
-        <p>Has iniciado sesión como</p>
-        <div className="player-name neon-yellow">{user.name}</div>
-        <p className="player-email">{user.email}</p>
-        <button className="btn lg" type="button" onClick={() => navigate({ name: "biblioteca" })}>
-          IR A LA BIBLIOTECA
-        </button>
-        <button className="btn ghost" type="button" onClick={() => void signOut()}>
-          CERRAR SESIÓN
-        </button>
-      </div>
-    ) : (
-      <p className="auth-msg" role="status">
-        Comprobando tu sesión…
-      </p>
-    );
-  } else if (sentTo) {
+  if (sentTo) {
     body = (
       <div className="auth-account">
         <div className="player-name neon-green">REVISA TU CORREO</div>
@@ -264,9 +245,26 @@ export default function Auth({ navigate, confirmNotice = false }: AuthProps) {
               onChange={(e) => setPass(e.target.value)}
               autoComplete={tab === "up" ? "new-password" : "current-password"}
               placeholder="••••••••"
+              aria-describedby={tab === "up" ? "auth-password-rules" : undefined}
               required
             />
-            {tab === "up" && <span className="auth-hint">Mínimo {MIN_PASSWORD} caracteres.</span>}
+            {tab === "up" && (
+              <ul
+                id="auth-password-rules"
+                className="auth-rules"
+                aria-label="La contraseña necesita"
+              >
+                {PASSWORD_RULES.map((rule) => {
+                  const met = rule.test(pass);
+                  return (
+                    <li key={rule.label} className={met ? "met" : undefined}>
+                      {rule.label}
+                      <span className="sr-only">{met ? ": cumplido" : ": falta"}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </div>
 
           {messages}
